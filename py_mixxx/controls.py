@@ -1,0 +1,168 @@
+"""Define the control types that the classes in commands/ are built from."""
+
+from .protocol import DECKS, RANGE_LSB_OFFSET, RANGE_STEPS, command_channel
+
+
+class Group:
+    _name: str  # the Mixxx group, e.g. "[Channel{deck}]"
+
+    def __init__(self, connection, deck=None):
+        self._connection = connection
+        self._deck = deck
+
+    @classmethod
+    def _instances(cls):
+        """(deck, Mixxx group) for each copy of the group."""
+        if "{deck}" not in cls._name:
+            return [(None, cls._name)]
+        return [(deck, cls._name.format(deck=deck)) for deck in DECKS]
+
+    @classmethod
+    def _controls(cls, control_type):
+        return [c for c in vars(cls).values() if isinstance(c, control_type)]
+
+
+class _Control:
+    def __init__(self, key):
+        self.key = key
+        self.label = key
+
+    def __set_name__(self, owner, name):
+        self.label = f"{owner.__name__}.{name}"
+
+    def __set__(self, group, value):
+        raise AttributeError(f"{self.label} cannot be assigned to")
+
+
+class Command(_Control):
+    """Accessed on a group, gives an object that sends it: deck._play.on()"""
+
+    def __init__(self, key, number):
+        super().__init__(key)
+        self.number = number
+
+    def __get__(self, group, owner=None):
+        return self if group is None else self._sender(self, group)
+
+
+class _Sender:
+    def __init__(self, command, group):
+        self._command = command
+        self._connection = group._connection
+        self._channel = command_channel(group._deck)
+        self._number = command.number
+
+    def _send(self, kind, **fields):
+        self._connection.send(kind, channel=self._channel, **fields)
+
+    def _send_note(self, on):
+        self._send("note_on", note=self._number, velocity=127 if on else 1)
+
+
+class _SwitchSender(_Sender):
+    def on(self):
+        self.set(True)
+
+    def off(self):
+        self.set(False)
+
+    def set(self, on):
+        self._send_note(on)
+
+
+class _TriggerSender(_Sender):
+    def fire(self):
+        self._send_note(True)
+
+
+class _RangeSender(_Sender):
+    def set(self, value):
+        low, high = self._command.minimum, self._command.maximum
+        if not low <= value <= high:
+            raise ValueError(
+                f"{self._command.label} must be from {low} to {high}, got {value!r}"
+            )
+        step = round((value - low) / (high - low) * RANGE_STEPS)
+        self._send("control_change", control=self._number, value=step >> 7)
+        self._send(
+            "control_change",
+            control=self._number + RANGE_LSB_OFFSET,
+            value=step & 0x7F,
+        )
+
+
+class Switch(Command):
+    """Set to 1 or 0; sent as a note."""
+
+    kind = "switch"
+    _sender = _SwitchSender
+
+    def __init__(self, key, *, note):
+        super().__init__(key, note)
+
+
+class Trigger(Command):
+    """Pressed and released (set to 1, then 0); sent as a note."""
+
+    kind = "trigger"
+    _sender = _TriggerSender
+
+    def __init__(self, key, *, note):
+        super().__init__(key, note)
+
+
+class FixedValue(Command):
+    """Always set to the same value; sent as a note."""
+
+    kind = "fixed"
+    _sender = _TriggerSender
+
+    def __init__(self, key, value, *, note):
+        super().__init__(key, note)
+        self.value = value
+
+
+class Range(Command):
+    """Set to a number from minimum to maximum.
+
+    Sent as CCs cc and cc + RANGE_LSB_OFFSET, so cc is 0..63.
+    """
+
+    _sender = _RangeSender
+
+    def __init__(self, key, minimum, maximum, *, cc):
+        super().__init__(key, cc)
+        if not minimum < maximum:
+            raise ValueError(f"{key}: minimum must be less than maximum")
+        self.minimum = minimum
+        self.maximum = maximum
+
+
+class Reading(_Control):
+    """The latest value reported by Mixxx, or None if there is none yet.
+
+    kind is one of:
+      "switch"    on or off, sent as a note
+      "integer"   0..16383, sent as two CCs: cc has the high 7 bits, lsb the low
+      "fraction"  0.0..1.0, sent like "integer", and only when it changes
+                  by at least 1/16383
+    """
+
+    def __init__(self, key, kind, *, note=None, cc=None, lsb=None):
+        super().__init__(key)
+        if kind == "switch":
+            if note is None or cc is not None or lsb is not None:
+                raise ValueError(f"{key}: kind 'switch' needs note only")
+        elif kind in ("integer", "fraction"):
+            if note is not None or cc is None or lsb is None:
+                raise ValueError(f"{key}: kind {kind!r} needs cc and lsb only")
+        else:
+            raise ValueError(f"{key}: unknown kind {kind!r}")
+        self.kind = kind
+        self.number = note if kind == "switch" else cc
+        self.lsb = lsb
+
+    def __get__(self, group, owner=None):
+        if group is None:
+            return self
+        return group._connection.state.get((self, group._deck))

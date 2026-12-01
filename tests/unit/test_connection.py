@@ -1,0 +1,233 @@
+import threading
+
+import mido
+import pytest
+
+from py_mixxx import connection as connection_module
+from py_mixxx.commands import Deck
+from py_mixxx.connection import Connection
+from py_mixxx.protocol import (
+    COMMAND_CHANNEL,
+    DECKS,
+    FEEDBACK_CHANNEL,
+    LOADING_NOTE,
+    MAX_INTEGER,
+    RESEND_NOTE,
+    RESENT_NOTE,
+    command_channel,
+    feedback_channel,
+)
+
+DURATION = Deck._duration
+POSITION = Deck._position
+
+
+class FakeMidi:
+    """Stands in for the ports, with a Mixxx that answers requests for its state."""
+
+    def __init__(self):
+        self.names = ["other 0", "py-mixxx 1"]
+        self.reply = RESENT_NOTE  # or None
+        self.sent = []
+        self.ports = []
+        self.callback = None
+
+    def open_output(self, name):
+        return self._port(name)
+
+    def open_input(self, name, callback):
+        self.callback = callback
+        return self._port(name)
+
+    def send_reply(self, number):
+        self.callback(
+            mido.Message(
+                "note_on", channel=FEEDBACK_CHANNEL, note=number, velocity=127
+            )
+        )
+
+    def _port(self, name):
+        port = FakePort(self, name)
+        self.ports.append(port)
+        return port
+
+
+class FakePort:
+    def __init__(self, midi, name):
+        self.midi = midi
+        self.name = name
+        self.closed = False
+
+    def send(self, message):
+        self.midi.sent.append(message)
+        if self.midi.reply is not None and message.type == "note_on" and (
+            (message.channel, message.note) == (COMMAND_CHANNEL, RESEND_NOTE)
+        ):
+            self.midi.send_reply(self.midi.reply)
+
+    def close(self):
+        self.closed = True
+
+
+@pytest.fixture
+def midi(monkeypatch):
+    fake = FakeMidi()
+    monkeypatch.setattr(mido, "get_output_names", lambda: fake.names)
+    monkeypatch.setattr(mido, "get_input_names", lambda: fake.names)
+    monkeypatch.setattr(mido, "open_output", fake.open_output)
+    monkeypatch.setattr(connection_module, "MidiInput", fake.open_input)
+    return fake
+
+
+@pytest.fixture
+def connection(midi):
+    return Connection()
+
+
+@pytest.fixture
+def deck(connection):
+    return Deck(connection, 1)
+
+
+@pytest.fixture
+def note(midi, connection):
+    def send(number, velocity, channel=feedback_channel(1)):
+        midi.callback(
+            mido.Message("note_on", channel=channel, note=number, velocity=velocity)
+        )
+
+    return send
+
+
+@pytest.fixture
+def cc(midi, connection):
+    def send(number, value, channel=feedback_channel(1)):
+        midi.callback(
+            mido.Message("control_change", channel=channel, control=number, value=value)
+        )
+
+    return send
+
+
+@pytest.fixture
+def value(cc):
+    """Reports a value of a deck 1 reading, as its high and low bits."""
+
+    def send(reading, number):
+        cc(reading.number, number >> 7)
+        cc(reading.lsb, number & 0x7F)
+
+    return send
+
+
+# -- opening and closing ----------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", ["py-mixxx", "py-mixxx 12"])
+def test_finds_the_port(midi, name):
+    midi.names = ["other 0", name]
+    Connection()
+    assert [port.name for port in midi.ports] == [name, name]
+
+
+def test_missing_port(midi):
+    midi.names = ["my-py-mixxx 1"]
+    with pytest.raises(ConnectionError, match="Is loopMIDI running"):
+        Connection()
+
+
+def test_silent_mixxx(midi, monkeypatch):
+    def time_out(self, predicate, timeout, what):
+        assert not predicate()
+        raise TimeoutError
+
+    midi.reply = None
+    monkeypatch.setattr(Connection, "wait", time_out)
+    with pytest.raises(ConnectionError, match="Mixxx did not answer") as caught:
+        Connection()
+    assert caught.value.is_warning
+    assert [port.closed for port in midi.ports] == [True, True]
+
+
+def test_missing_input_port_closes_the_output(midi, monkeypatch):
+    monkeypatch.setattr(mido, "get_input_names", lambda: [])
+    with pytest.raises(ConnectionError):
+        Connection()
+    assert [port.closed for port in midi.ports] == [True]
+
+
+def test_waits_while_mixxx_is_loading(midi, monkeypatch):
+    # Ready only after the time allowed for an answer, so the first reply must count.
+    monkeypatch.setattr(connection_module, "_ANSWER_TIMEOUT", 0.1)
+    midi.reply = LOADING_NOTE
+    timer = threading.Timer(0.5, midi.send_reply, [RESENT_NOTE])
+    timer.start()
+    try:
+        assert Connection()._resent
+    finally:
+        timer.cancel()
+
+
+def test_mixxx_never_finishes_loading(midi, monkeypatch):
+    monkeypatch.setattr(connection_module, "_LOADING_TIMEOUT", 0.1)
+    midi.reply = LOADING_NOTE
+    with pytest.raises(ConnectionError, match="did not finish loading") as caught:
+        Connection()
+    assert caught.value.is_warning
+    assert [port.closed for port in midi.ports] == [True, True]
+
+
+# -- receiving --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("velocity, expected", [(127, True), (1, False)])
+def test_switch(deck, note, velocity, expected):
+    note(Deck.is_playing.number, velocity)
+    assert deck.is_playing is expected
+
+
+def test_integer(deck, cc):
+    cc(DURATION.number, 1)
+    cc(DURATION.lsb, 2)
+    assert deck.duration == 130
+
+
+def test_high_bits_alone_change_nothing(deck, cc):
+    cc(DURATION.number, 1)
+    cc(DURATION.lsb, 2)
+    cc(DURATION.number, 5)
+    assert deck.duration == 130
+
+
+def test_position_and_remaining(deck, value):
+    value(DURATION, 100)
+    value(POSITION, MAX_INTEGER)
+    assert deck.position == 100
+    assert deck.remaining == 0
+
+
+def test_zero_duration_means_empty(deck, value):
+    value(DURATION, 0)
+    assert deck.duration is None
+
+
+def test_decks_are_separate(connection, note):
+    note(Deck.is_playing.number, 127, channel=feedback_channel(3))
+    playing = [Deck(connection, number).is_playing for number in DECKS]
+    assert playing == [None, None, True, None]
+
+
+def test_deck_commands_do_not_match_readings(connection, note, cc):
+    before = dict(connection.state)
+    note(Deck.is_playing.number, 127, channel=command_channel(1))
+    cc(DURATION.number, 1, channel=command_channel(1))
+    cc(DURATION.lsb, 1, channel=command_channel(1))
+    assert connection.state == before
+
+
+# -- waiting ----------------------------------------------------------------------
+
+
+def test_wait_times_out(connection):
+    with pytest.raises(TimeoutError, match="waiting for the moon"):
+        connection.wait(lambda: False, 0.05, "the moon")

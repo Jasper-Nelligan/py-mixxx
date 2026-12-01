@@ -1,0 +1,133 @@
+import time
+
+from ..controls import Group, Reading, Switch, Trigger
+
+# Two ejects within 0.5 s bring back an earlier track, and two loads within 0.5 s
+# can clone another deck.
+_DOUBLE_TAP_GAP = 0.6
+_REACTION_TIMEOUT = 5.0
+
+
+def _wait_out_double_tap(since):
+    time.sleep(max(0.0, since + _DOUBLE_TAP_GAP - time.monotonic()))
+
+
+class Deck(Group):
+    _name = "[Channel{deck}]"
+
+    # Sent to Mixxx
+    _play = Switch("play", note=1)
+    _load = Trigger("LoadSelectedTrack", note=5)
+    _sync = Switch("sync_enabled", note=7)
+    _eject = Trigger("eject", note=11)
+
+    # Reported by Mixxx, in this order when the mapping starts
+    _duration = Reading("duration", "integer", cc=0x15, lsb=0x35)
+    is_playing = Reading("play", "switch", note=0x21)
+    is_loaded = Reading("track_loaded", "switch", note=0x22)
+    is_synced = Reading("sync_enabled", "switch", note=0x23)
+    _position = Reading("playposition", "fraction", cc=0x11, lsb=0x31)
+
+    def __init__(self, connection, deck):
+        super().__init__(connection, deck)
+        # A previous script may have only just used the deck.
+        self._last_eject = self._last_load = time.monotonic()
+
+    # -- commands ---------------------------------------------------------
+
+    def play(self):
+        self._play.on()
+
+    def pause(self):
+        self._play.off()
+
+    def sync(self, enabled=True):
+        self._sync.set(enabled)
+
+    def load(self, timeout=10.0):
+        """Load the selected track and return its duration.
+
+        Stops the deck and ejects its track first.
+        """
+        duration = self.load_selected(timeout)
+        if duration is None:
+            raise TimeoutError(f"timed out waiting for deck {self._deck} to load")
+        return duration
+
+    def load_selected(self, timeout=10.0):
+        """Like load(), but returns None if nothing loads within the timeout."""
+        self._empty()
+        _wait_out_double_tap(self._last_load)
+        self._load.fire()
+        try:
+            self._connection.wait(
+                lambda: self.is_loaded and self.duration,
+                timeout,
+                f"deck {self._deck} to load",
+            )
+        except TimeoutError:
+            return None
+        finally:
+            self._last_load = time.monotonic()
+        return self.duration
+
+    def _empty(self):
+        wait = self._connection.wait
+        if self.is_playing:
+            self.pause()
+            wait(
+                lambda: not self.is_playing,
+                _REACTION_TIMEOUT,
+                f"deck {self._deck} to stop",
+            )
+        # Ejecting an empty deck would reload the last ejected track.
+        ejecting = self.is_loaded
+        if ejecting:
+            _wait_out_double_tap(self._last_eject)
+            self._eject.fire()
+        try:
+            wait(
+                lambda: self.is_loaded is False and self._duration == 0,
+                _REACTION_TIMEOUT,
+                f"deck {self._deck} to be empty",
+            )
+        finally:
+            # Mixxx times the gap from when it handles the eject, which is before
+            # it reports the deck as empty.
+            if ejecting:
+                self._last_eject = time.monotonic()
+
+    # -- state ------------------------------------------------------------
+
+    @property
+    def duration(self):
+        """In whole seconds. None if unknown or the deck is empty."""
+        return self._duration or None
+
+    @property
+    def position(self):
+        fraction, duration = self._position, self.duration
+        if fraction is None or duration is None:
+            return None
+        return fraction * duration
+
+    @property
+    def remaining(self):
+        position = self.position
+        return None if position is None else self.duration - position
+
+    # -- waiting ----------------------------------------------------------
+
+    def wait_position(self, seconds, timeout=None):
+        self._connection.wait(
+            lambda: (p := self.position) is not None and p >= seconds,
+            timeout,
+            f"deck {self._deck} to reach {seconds} s",
+        )
+
+    def wait_remaining(self, seconds, timeout=None):
+        self._connection.wait(
+            lambda: (r := self.remaining) is not None and r <= seconds,
+            timeout,
+            f"deck {self._deck} to have {seconds} s left",
+        )

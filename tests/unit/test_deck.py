@@ -1,0 +1,154 @@
+import pytest
+
+from py_mixxx.commands import deck as deck_module
+from py_mixxx.commands.deck import Deck
+
+START = 100.0
+GAP = deck_module._DOUBLE_TAP_GAP
+COMMANDS = {
+    getattr(Deck, name).number: name for name in ("_play", "_load", "_eject", "_sync")
+}
+
+
+class FakeClock:
+    def __init__(self):
+        self.now = START
+
+    def monotonic(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+
+class FakeMixxx:
+    """Stands in for the connection, and reacts to commands at once."""
+
+    def __init__(self, clock):
+        self.clock = clock
+        self.ignored = set()
+        self.sent = []  # (command, time)
+        self.state = {}
+        self.report(loaded=False)
+
+    def report(self, loaded, playing=False, position=0.0):
+        self.state[Deck.is_loaded, 1] = loaded
+        self.state[Deck.is_playing, 1] = playing
+        self.state[Deck._duration, 1] = 100 if loaded else 0
+        self.state[Deck._position, 1] = position
+
+    def send(self, kind, channel, note, velocity):
+        command = COMMANDS[note]
+        if command == "_play" and velocity < 64:
+            command = "_pause"
+        self.sent.append((command, self.clock.now))
+        if command in self.ignored:
+            return
+        if command == "_load":
+            self.report(loaded=True)
+        elif command == "_eject":
+            # Ejecting an empty deck brings back the last track.
+            self.report(loaded=not self.state[Deck.is_loaded, 1])
+        elif command in ("_play", "_pause"):
+            self.state[Deck.is_playing, 1] = command == "_play"
+
+    def wait(self, predicate, timeout, what):
+        if not predicate():
+            self.clock.now += timeout
+            raise TimeoutError(f"timed out waiting for {what}")
+
+    @property
+    def commands(self):
+        return [command for command, _ in self.sent]
+
+    def times(self, wanted):
+        return [time for command, time in self.sent if command == wanted]
+
+
+@pytest.fixture
+def mixxx(monkeypatch):
+    clock = FakeClock()
+    monkeypatch.setattr(deck_module, "time", clock)
+    return FakeMixxx(clock)
+
+
+@pytest.fixture
+def deck(mixxx):
+    return Deck(mixxx, 1)
+
+
+# -- loading ----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("method", ["load", "load_selected"])
+def test_load_returns_the_duration(deck, method):
+    assert getattr(deck, method)() == 100
+
+
+def test_empty_deck_is_not_ejected(mixxx, deck):
+    deck.load()
+    assert mixxx.commands == ["_load"]
+
+
+def test_playing_deck_is_stopped_and_ejected_first(mixxx, deck):
+    mixxx.report(loaded=True, playing=True)
+    deck.load()
+    assert mixxx.commands == ["_pause", "_eject", "_load"]
+
+
+def test_commands_are_never_a_double_tap(mixxx, deck):
+    mixxx.report(loaded=True)
+    for _ in range(3):
+        deck.load()
+    for command in ("_eject", "_load"):
+        # A previous script may have used the deck just before the start.
+        times = [START, *mixxx.times(command)]
+        gaps = [later - earlier for earlier, later in zip(times, times[1:])]
+        assert len(gaps) == 3
+        assert min(gaps) >= GAP - 0.001
+
+
+def test_load_times_out(mixxx, deck):
+    mixxx.ignored.add("_load")
+    with pytest.raises(TimeoutError, match="deck 1 to load"):
+        deck.load(timeout=0.1)
+
+
+def test_load_selected_gives_none_if_nothing_loads(mixxx, deck):
+    mixxx.ignored.add("_load")
+    assert deck.load_selected(timeout=0.1) is None
+
+
+@pytest.mark.parametrize(
+    "ignored, what", [("_pause", "deck 1 to stop"), ("_eject", "deck 1 to be empty")]
+)
+def test_deck_that_cannot_be_emptied(mixxx, deck, ignored, what):
+    mixxx.report(loaded=True, playing=True)
+    mixxx.ignored.add(ignored)
+    with pytest.raises(TimeoutError, match=what):
+        deck.load_selected()
+    assert "_load" not in mixxx.commands
+
+
+# -- waiting ----------------------------------------------------------------------
+
+
+def test_waits_return_when_reached(mixxx, deck):
+    mixxx.report(loaded=True, position=0.75)
+    deck.wait_position(75, timeout=1)
+    deck.wait_remaining(25, timeout=1)
+
+
+def test_waits_time_out_when_not_reached(mixxx, deck):
+    mixxx.report(loaded=True, position=0.75)
+    with pytest.raises(TimeoutError, match="to reach 76 s"):
+        deck.wait_position(76, timeout=1)
+    with pytest.raises(TimeoutError, match="to have 24 s left"):
+        deck.wait_remaining(24, timeout=1)
+
+
+def test_waits_time_out_while_empty(deck):
+    with pytest.raises(TimeoutError):
+        deck.wait_position(0, timeout=1)
+    with pytest.raises(TimeoutError):
+        deck.wait_remaining(1000, timeout=1)

@@ -1,0 +1,25 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Build and packaging output
+build/
+dist/
+*.egg-info/
+
+# Virtual environments and local secrets
+.venv/
+venv/
+.env
+
+# Files specific to one computer
+settings_path.txt
+.claude/settings.local.json
+.DS_Store
+Thumbs.db
+
+# Created by the integration tests
+/tests/mixxx_test_profile/

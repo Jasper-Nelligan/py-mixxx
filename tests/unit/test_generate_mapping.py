@@ -1,0 +1,160 @@
+import json
+import re
+import xml.etree.ElementTree as ElementTree
+from unittest.mock import Mock
+
+import pytest
+
+from py_mixxx import generate_mapping
+from py_mixxx.commands import Deck
+from py_mixxx.controls import FixedValue, Group, Range, Reading, Switch, Trigger
+from py_mixxx.protocol import feedback_channel
+
+
+@pytest.fixture
+def use_groups(monkeypatch):
+    def use(*groups):
+        monkeypatch.setattr(generate_mapping, "ALL_GROUPS", groups)
+
+    return use
+
+
+def group(name="[Example]", **controls):
+    return type("Example", (Group,), {"_name": name, **controls})
+
+
+def js_table(text, name):
+    match = re.search(rf"^PyMixxx\.{name} = (.*?);$", text, re.M | re.S)
+    return json.loads(match[1])
+
+
+# -- number checks ----------------------------------------------------------------
+
+
+def test_command_collision(use_groups):
+    use_groups(group(a=Switch("a", note=1), b=Trigger("b", note=1)))
+    with pytest.raises(ValueError, match="also used by"):
+        generate_mapping.command_tables()
+
+
+def test_reading_collision(use_groups):
+    use_groups(
+        group(
+            a=Reading("a", "integer", cc=1, lsb=2),
+            b=Reading("b", "fraction", cc=2, lsb=3),
+        )
+    )
+    with pytest.raises(ValueError, match="also used by"):
+        generate_mapping.feedback_table()
+
+
+# -- generated files --------------------------------------------------------------
+
+
+def test_no_placeholders_are_left():
+    text = generate_mapping.build_js() + generate_mapping.build_xml()
+    assert re.findall(r"__[A-Z_]+__", text) == []
+
+
+def test_js_tables(use_groups):
+    use_groups(
+        group(
+            switch=Switch("switch", note=1),
+            fixed=FixedValue("fixed", -1, note=2),
+            range=Range("range", -1, 1, cc=3),
+            reading=Reading("reading", "fraction", cc=4, lsb=5),
+        )
+    )
+    text = generate_mapping.build_js()
+    assert js_table(text, "commands") == {
+        "0:1": {"group": "[Example]", "key": "switch", "kind": "switch"},
+        "0:2": {"group": "[Example]", "key": "fixed", "kind": "fixed", "value": -1},
+    }
+    assert js_table(text, "ranges") == {
+        "0:3": {"group": "[Example]", "key": "range", "minimum": -1, "maximum": 1}
+    }
+    assert js_table(text, "feedback") == [
+        {
+            "group": "[Example]",
+            "key": "reading",
+            "kind": "fraction",
+            "channel": 8,
+            "number": 4,
+            "lsb": 5,
+        }
+    ]
+
+
+def test_duration_is_reported_first():
+    # Loading relies on the duration arriving before the deck counts as loaded.
+    rows = [
+        row["key"]
+        for row in generate_mapping.feedback_table()
+        if row["channel"] == feedback_channel(1)
+    ]
+    assert rows[0] == Deck._duration.key
+
+
+def test_xml_binds_every_command():
+    root = ElementTree.fromstring(generate_mapping.build_xml().encode("utf-8"))
+    actual = [
+        (
+            control.findtext("key"),
+            int(control.findtext("status"), 16),
+            int(control.findtext("midino"), 16),
+        )
+        for control in root.iter("control")
+    ]
+    notes, ranges = generate_mapping.command_tables()
+    expected = [("PyMixxx.resend", 0x90, 0)]
+    expected += [("PyMixxx.note", 0x90 | channel, n) for channel, n in notes]
+    for channel, n in ranges:
+        expected += [("PyMixxx.cc", 0xB0 | channel, cc) for cc in (n, n + 64)]
+    assert sorted(actual) == sorted(expected)
+
+
+# -- installing -------------------------------------------------------------------
+
+
+def test_first_install(tmp_path):
+    with pytest.raises(SystemExit, match="added its controller mapping"):
+        generate_mapping.install(tmp_path)
+    names = sorted(path.name for path in (tmp_path / "controllers").iterdir())
+    assert names == ["py-mixxx.js", "py-mixxx.midi.xml"]
+
+
+@pytest.fixture
+def installed(tmp_path):
+    (tmp_path / "controllers").mkdir()
+    generate_mapping.generate(tmp_path / "controllers")
+    return tmp_path
+
+
+@pytest.fixture
+def js_path(installed):
+    return installed / "controllers" / "py-mixxx.js"
+
+
+def test_install_without_changes(installed):
+    generate_mapping.install(installed)  # doesn't exit
+
+
+def test_update(installed, js_path):
+    original = js_path.read_bytes()
+    js_path.write_bytes(b"old")
+
+    with pytest.raises(SystemExit, match=r"Updated py-mixxx\.js in"):
+        generate_mapping.install(installed)
+
+    assert js_path.read_bytes() == original
+
+
+def test_error_leaves_the_old_files(installed, js_path, monkeypatch):
+    js_path.write_bytes(b"old")
+    fail = Mock(side_effect=ValueError("bad control"))
+    monkeypatch.setattr(generate_mapping, "build_xml", fail)
+
+    with pytest.raises(ValueError, match="bad control"):
+        generate_mapping.install(installed)
+
+    assert js_path.read_bytes() == b"old"

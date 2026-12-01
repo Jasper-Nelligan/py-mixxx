@@ -1,0 +1,139 @@
+// py-mixxx.js - bridge between Mixxx and an external Python script.
+//
+// GENERATED FILE: edits to py-mixxx.js are overwritten. In py-mixxx, change the
+// controls in commands/, or the logic in mapping_template.js, then run a
+// script that creates PyMixxx() and restart Mixxx.
+
+var PyMixxx = {};
+PyMixxx.connections = [];
+PyMixxx.connected = [];  // the feedback signals that Mixxx has a control for
+
+// "channel:note" -> Mixxx control to switch, trigger or set to a fixed value
+PyMixxx.commands = __COMMANDS__;
+
+// "channel:first CC" -> Mixxx control to set to a value in a range
+PyMixxx.ranges = __RANGES__;
+PyMixxx.highBits = {};
+
+// Mixxx controls to report to Python
+PyMixxx.feedback = __FEEDBACK__;
+
+// Mixxx runs this mapping well before its window has loaded, and until then, it delays
+// commands that use the library. The window's ticks, every 50 ms, show when it's ready.
+// A slow computer may tick less often, so the gap allowed is generous. The steady time
+// is longer than the gap, so that one pause can't pass for being ready.
+PyMixxx.MAX_TICK_GAP = 1000;  // ms
+PyMixxx.STEADY_TIME = 3000;  // ms
+PyMixxx.ticking = false;  // whether Mixxx has a control for the ticks
+PyMixxx.steadySince = null;
+PyMixxx.lastTick = null;
+PyMixxx.resendPending = false;
+
+PyMixxx.send = function (signal, value) {
+    if (signal.kind === "switch") {
+        midi.sendShortMsg(__NOTE_ON__ | signal.channel, signal.number, value > 0 ? 127 : 1);
+        return;
+    }
+    var scaled = signal.kind === "fraction" ? value * 16383 : value;
+    var v = Math.min(Math.max(Math.round(scaled), 0), 16383);
+    if (signal.kind === "fraction") {
+        // skip changes too small to show up in 14 bits
+        if (v === signal.last) { return; }
+        signal.last = v;
+    }
+    midi.sendShortMsg(__CONTROL_CHANGE__ | signal.channel, signal.number, (v >> 7) & 0x7F);
+    midi.sendShortMsg(__CONTROL_CHANGE__ | signal.channel, signal.lsb, v & 0x7F);
+};
+
+PyMixxx.init = function () {
+    // Mixxx may start with only two decks
+    if (engine.getValue("[App]", "num_decks") < __DECK_COUNT__) {
+        engine.setValue("[App]", "num_decks", __DECK_COUNT__);
+    }
+    PyMixxx.feedback.forEach(function (signal) {
+        var connection = engine.makeConnection(signal.group, signal.key,
+            function (value) { PyMixxx.send(signal, value); });
+        if (!connection) { return; }  // no such control
+        PyMixxx.connections.push(connection);
+        PyMixxx.connected.push(signal);
+    });
+    var ticks = engine.makeConnection("[App]", "gui_tick_50ms_period_s", PyMixxx.tick);
+    if (ticks) {
+        PyMixxx.connections.push(ticks);
+        PyMixxx.ticking = true;
+    }
+    PyMixxx.sendAll();
+};
+
+PyMixxx.tick = function (_value) {
+    var now = Date.now();
+    if (PyMixxx.lastTick === null || now - PyMixxx.lastTick > PyMixxx.MAX_TICK_GAP) {
+        PyMixxx.steadySince = now;
+    }
+    PyMixxx.lastTick = now;
+    if (PyMixxx.resendPending && PyMixxx.isReady()) { PyMixxx.reply(); }
+};
+
+PyMixxx.isReady = function () {
+    if (!PyMixxx.ticking) { return true; }  // can't tell
+    return PyMixxx.lastTick !== null
+        && Date.now() - PyMixxx.lastTick <= PyMixxx.MAX_TICK_GAP
+        && PyMixxx.lastTick - PyMixxx.steadySince >= PyMixxx.STEADY_TIME;
+};
+
+PyMixxx.sendAll = function () {
+    PyMixxx.connected.forEach(function (signal) {
+        signal.last = undefined;
+        PyMixxx.send(signal, engine.getValue(signal.group, signal.key));
+    });
+};
+
+// Mixxx reports only changes, so Python asks for the current state when it connects
+PyMixxx.resend = function (_channel, _control, _value) {
+    if (PyMixxx.isReady()) {
+        PyMixxx.reply();
+    } else {
+        PyMixxx.resendPending = true;  // until the ticks are steady
+        midi.sendShortMsg(__NOTE_ON__ | __FEEDBACK_CHANNEL__, __LOADING_NOTE__, 127);
+    }
+};
+
+PyMixxx.reply = function () {
+    PyMixxx.resendPending = false;
+    PyMixxx.sendAll();
+    midi.sendShortMsg(__NOTE_ON__ | __FEEDBACK_CHANNEL__, __RESENT_NOTE__, 127);
+};
+
+PyMixxx.shutdown = function () {
+    PyMixxx.connections.forEach(function (c) { c.disconnect(); });
+    PyMixxx.connections = [];
+    PyMixxx.connected = [];
+};
+
+PyMixxx.note = function (channel, control, value) {
+    var command = PyMixxx.commands[channel + ":" + control];
+    if (!command) { return; }
+    if (command.kind === "fixed") {
+        engine.setValue(command.group, command.key, command.value);
+    } else if (command.kind === "trigger") {
+        engine.setValue(command.group, command.key, 1);
+        engine.setValue(command.group, command.key, 0);
+    } else {
+        engine.setValue(command.group, command.key, value >= 64 ? 1 : 0);
+    }
+};
+
+PyMixxx.cc = function (channel, control, value) {
+    var key = channel + ":" + control;
+    if (PyMixxx.ranges[key]) {
+        PyMixxx.highBits[key] = value;  // wait for the low 7 bits
+        return;
+    }
+    var first = channel + ":" + (control - __LSB_OFFSET__);
+    var range = PyMixxx.ranges[first];
+    var high = PyMixxx.highBits[first];
+    if (!range || high === undefined) { return; }
+    var step = Math.min((high << 7) | value, __STEPS__);
+    engine.setValue(range.group, range.key,
+        range.minimum + (range.maximum - range.minimum) * step / __STEPS__);
+};

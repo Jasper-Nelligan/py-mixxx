@@ -1,0 +1,92 @@
+"""
+Load a track onto a deck by its index, by moving Mixxx's library selection over MIDI.
+
+Mixxx doesn't report which row is selected, so the row is remembered between loads.
+When it's unknown, it is worked out by loading tracks and comparing their durations.
+"""
+
+
+class LoadError(RuntimeError):
+    """A track could not be loaded by its index."""
+
+
+class DeckTrackLoader:
+    def __init__(self, tracks, library, search_box, sorting):
+        self._tracks = tracks
+        self._library = library
+        self._search_box = search_box
+        self._sorting = sorting
+
+    def set_tracks(self, tracks):
+        """Replace the tracks, forgetting the selected row if they have changed."""
+        if tracks != self._tracks:
+            self._tracks = tracks
+            self._library.row = None
+
+    def load(self, deck, index):
+        if not self._tracks:
+            raise LoadError("There are no tracks in your Mixxx library")
+        if index not in range(len(self._tracks)):
+            raise IndexError(
+                f"index must be from 0 to {len(self._tracks) - 1}, got {index!r}"
+            )
+        target = self._tracks[index]
+        self._library.show_tracks()
+        # clear the search box after showing the main tracks view
+        self._search_box.clear()
+        self._sorting.sort_by_title()
+
+        for _ in range(2):
+            # Unknown until the load is verified, in case it is interrupted.
+            row, self._library.row = self._library.row, None
+            if row is None:
+                row = self._find_row(deck)  # leaves that track loaded
+                if row == index:
+                    self._library.row = index
+                    return
+            self._library.move(index - row)  # both are in the list: can't wrap
+            if deck.load_selected() == target.reported_duration:
+                self._library.row = index
+                return
+
+        raise LoadError(
+            f"Could not load {target.title!r}: the Python and Mixxx sort orders "
+            "probably differ"
+        )
+
+    def _find_row(self, deck):
+        """Return the selected row, whose track is left loaded on the deck."""
+        duration = deck.load_selected()
+
+        if duration is None:
+            # With nothing selected, moving down selects the first row.
+            self._library.move(1)
+            duration = deck.load_selected()
+            if duration is None:
+                raise LoadError(
+                    "Could not load tracks. Please make sure tracks exist in your "
+                    "Mixxx library"
+                )
+            if duration == self._tracks[0].reported_duration:
+                return 0
+
+        count = len(self._tracks)
+        candidates = range(count)  # the rows that the search may have started on
+        for step in range(count):
+            if step > 0:
+                self._library.move(1)
+                duration = deck.load_selected()
+                if duration is None:
+                    raise LoadError("Track failed to load")
+
+            candidates = [
+                start
+                for start in candidates
+                if self._tracks[(start + step) % count].reported_duration == duration
+            ]
+            if not candidates:
+                raise LoadError("Order or durations don't match Mixxx")
+            if len(candidates) == 1:
+                return (candidates[0] + step) % count
+
+        raise LoadError("Could not determine the current track")
