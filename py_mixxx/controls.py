@@ -3,8 +3,17 @@
 from .protocol import DECKS, RANGE_LSB_OFFSET, RANGE_STEPS, command_channel
 
 
-class Group:
+class ControlGroup:
+    """A Mixxx control group, such as [Channel1] or [Library].
+
+    Subclasses set _name, _commands and _readings. generate_mapping.py adds
+    those controls to the Mixxx mapping files, and connection.py uses the
+    readings to read what Mixxx sends back.
+    """
+
     _name: str  # the Mixxx group, e.g. "[Channel{deck}]"
+    _commands = ()
+    _readings = ()
 
     def __init__(self, connection, deck=None):
         self._connection = connection
@@ -12,14 +21,62 @@ class Group:
 
     @classmethod
     def _instances(cls):
-        """(deck, Mixxx group) for each copy of the group."""
+        """(deck, Mixxx group) for each deck this class covers,
+        or (None, _name) if it isn't per-deck.
+        """
         if "{deck}" not in cls._name:
             return [(None, cls._name)]
         return [(deck, cls._name.format(deck=deck)) for deck in DECKS]
 
     @classmethod
     def _controls(cls, control_type):
-        return [c for c in vars(cls).values() if isinstance(c, control_type)]
+        controls = (*cls._commands, *cls._readings)
+        return [c for c in controls if isinstance(c, control_type)]
+
+
+class _Controls:
+    """The controls of a ControlGroup subclass, by name.
+
+    Accessed on the class, gives the controls themselves: Deck._readings.is_playing
+    Accessed on an instance, gives what each one does on that instance's deck.
+    """
+
+    _type: type
+
+    def __init__(self, **controls):
+        for name, control in controls.items():
+            if not isinstance(control, self._type):
+                raise TypeError(f"{name} is not a {self._type.__name__}")
+        self._by_name = controls
+
+    def __set_name__(self, owner, name):
+        for control_name, control in self._by_name.items():
+            control.label = f"{owner.__name__}.{control_name}"
+
+    def __iter__(self):
+        return iter(self._by_name.values())
+
+    def __getattr__(self, name):
+        try:
+            return self.__dict__["_by_name"][name]
+        except KeyError:
+            raise AttributeError(name) from None
+
+    def __get__(self, group, owner=None):
+        return self if group is None else _GroupControls(self, group)
+
+
+class _GroupControls:
+    def __init__(self, controls, group):
+        object.__setattr__(self, "_controls", controls)
+        object.__setattr__(self, "_group", group)
+
+    def __getattr__(self, name):
+        return getattr(self._controls, name)._bind(self._group)
+
+    def __setattr__(self, name, value):
+        control = getattr(self._controls, name)
+        raise AttributeError(f"{control.label} cannot be assigned to")
 
 
 class _Control:
@@ -27,22 +84,16 @@ class _Control:
         self.key = key
         self.label = key
 
-    def __set_name__(self, owner, name):
-        self.label = f"{owner.__name__}.{name}"
-
-    def __set__(self, group, value):
-        raise AttributeError(f"{self.label} cannot be assigned to")
-
 
 class Command(_Control):
-    """Accessed on a group, gives an object that sends it: deck._play.on()"""
+    """A control sent to Mixxx. Put it in a ControlGroup's _commands."""
 
     def __init__(self, key, number):
         super().__init__(key)
         self.number = number
 
-    def __get__(self, group, owner=None):
-        return self if group is None else self._sender(self, group)
+    def _bind(self, group):
+        return self._sender(self, group)
 
 
 class _Sender:
@@ -139,7 +190,9 @@ class Range(Command):
 
 
 class Reading(_Control):
-    """The latest value reported by Mixxx, or None if there is none yet.
+    """A control reported by Mixxx. Put it in a ControlGroup's _readings.
+
+    Its value is the latest one Mixxx reported, or None if there is none yet.
 
     kind is one of:
       "switch"    on or off, sent as a note
@@ -162,7 +215,13 @@ class Reading(_Control):
         self.number = note if kind == "switch" else cc
         self.lsb = lsb
 
-    def __get__(self, group, owner=None):
-        if group is None:
-            return self
+    def _bind(self, group):
         return group._connection.state.get((self, group._deck))
+
+
+class CommandSet(_Controls):
+    _type = Command
+
+
+class ReadingSet(_Controls):
+    _type = Reading

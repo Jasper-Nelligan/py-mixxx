@@ -7,7 +7,17 @@ import pytest
 
 from py_mixxx import generate_mapping
 from py_mixxx.commands import Deck
-from py_mixxx.controls import FixedValue, Group, Range, Reading, Switch, Trigger
+from py_mixxx.controls import (
+    Command,
+    CommandSet,
+    ControlGroup,
+    FixedValue,
+    Range,
+    Reading,
+    ReadingSet,
+    Switch,
+    Trigger,
+)
 from py_mixxx.protocol import feedback_channel
 
 
@@ -20,7 +30,17 @@ def use_groups(monkeypatch):
 
 
 def group(name="[Example]", **controls):
-    return type("Example", (Group,), {"_name": name, **controls})
+    commands = {k: c for k, c in controls.items() if isinstance(c, Command)}
+    readings = {k: c for k, c in controls.items() if isinstance(c, Reading)}
+    return type(
+        "Example",
+        (ControlGroup,),
+        {
+            "_name": name,
+            "_commands": CommandSet(**commands),
+            "_readings": ReadingSet(**readings),
+        },
+    )
 
 
 def js_table(text, name):
@@ -92,7 +112,7 @@ def test_duration_is_reported_first():
         for row in generate_mapping.feedback_table()
         if row["channel"] == feedback_channel(1)
     ]
-    assert rows[0] == Deck._duration.key
+    assert rows[0] == Deck._readings.duration.key
 
 
 def test_xml_binds_every_command():

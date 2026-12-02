@@ -126,12 +126,12 @@ def test_library_has_changed_since_the_script_started(mx, load):
 def test_restores_ascending_order(mx, load):
     load("mango")
     sorting = mx._track_loader._sorting
-    sorting._descending.on()
-    wait_until(mx, lambda: sorting._is_descending, "Mixxx to sort descending")
+    sorting._commands.descending.on()
+    wait_until(mx, lambda: sorting._readings.is_descending, "Mixxx to sort descending")
 
     load("apple")
 
-    assert sorting._is_descending is False
+    assert sorting._readings.is_descending is False
 
 
 def test_file_outside_the_library(mx, tmp_path):

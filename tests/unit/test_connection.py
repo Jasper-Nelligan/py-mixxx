@@ -18,8 +18,8 @@ from py_mixxx.protocol import (
     feedback_channel,
 )
 
-DURATION = Deck._duration
-POSITION = Deck._position
+DURATION = Deck._readings.duration
+POSITION = Deck._readings.position
 
 
 class FakeMidi:
@@ -182,7 +182,7 @@ def test_mixxx_never_finishes_loading(midi, monkeypatch):
 
 @pytest.mark.parametrize("velocity, expected", [(127, True), (1, False)])
 def test_switch(deck, note, velocity, expected):
-    note(Deck.is_playing.number, velocity)
+    note(Deck._readings.is_playing.number, velocity)
     assert deck.is_playing is expected
 
 
@@ -212,14 +212,14 @@ def test_zero_duration_means_empty(deck, value):
 
 
 def test_decks_are_separate(connection, note):
-    note(Deck.is_playing.number, 127, channel=feedback_channel(3))
+    note(Deck._readings.is_playing.number, 127, channel=feedback_channel(3))
     playing = [Deck(connection, number).is_playing for number in DECKS]
     assert playing == [None, None, True, None]
 
 
 def test_deck_commands_do_not_match_readings(connection, note, cc):
     before = dict(connection.state)
-    note(Deck.is_playing.number, 127, channel=command_channel(1))
+    note(Deck._readings.is_playing.number, 127, channel=command_channel(1))
     cc(DURATION.number, 1, channel=command_channel(1))
     cc(DURATION.lsb, 1, channel=command_channel(1))
     assert connection.state == before

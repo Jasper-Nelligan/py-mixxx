@@ -1,6 +1,6 @@
 import time
 
-from ..controls import Group, Reading, Switch, Trigger
+from ..controls import CommandSet, ControlGroup, Reading, ReadingSet, Switch, Trigger
 
 # Two ejects within 0.5 s bring back an earlier track, and two loads within 0.5 s
 # can clone another deck.
@@ -12,21 +12,24 @@ def _wait_out_double_tap(since):
     time.sleep(max(0.0, since + _DOUBLE_TAP_GAP - time.monotonic()))
 
 
-class Deck(Group):
+class Deck(ControlGroup):
     _name = "[Channel{deck}]"
 
-    # Sent to Mixxx
-    _play = Switch("play", note=1)
-    _load = Trigger("LoadSelectedTrack", note=5)
-    _sync = Switch("sync_enabled", note=7)
-    _eject = Trigger("eject", note=11)
+    _commands = CommandSet(
+        play=Switch("play", note=1),
+        load=Trigger("LoadSelectedTrack", note=5),
+        sync=Switch("sync_enabled", note=7),
+        eject=Trigger("eject", note=11),
+    )
 
-    # Reported by Mixxx, in this order when the mapping starts
-    _duration = Reading("duration", "integer", cc=0x15, lsb=0x35)
-    is_playing = Reading("play", "switch", note=0x21)
-    is_loaded = Reading("track_loaded", "switch", note=0x22)
-    is_synced = Reading("sync_enabled", "switch", note=0x23)
-    _position = Reading("playposition", "fraction", cc=0x11, lsb=0x31)
+    # In this order when the mapping starts
+    _readings = ReadingSet(
+        duration=Reading("duration", "integer", cc=0x15, lsb=0x35),
+        is_playing=Reading("play", "switch", note=0x21),
+        is_loaded=Reading("track_loaded", "switch", note=0x22),
+        is_synced=Reading("sync_enabled", "switch", note=0x23),
+        position=Reading("playposition", "fraction", cc=0x11, lsb=0x31),
+    )
 
     def __init__(self, connection, deck):
         super().__init__(connection, deck)
@@ -36,13 +39,14 @@ class Deck(Group):
     # -- commands ---------------------------------------------------------
 
     def play(self):
-        self._play.on()
+        self._commands.play.on()
 
     def pause(self):
-        self._play.off()
+        self._commands.play.off()
 
+    # TODO is this beat sync? Should rename it if it is
     def sync(self, enabled=True):
-        self._sync.set(enabled)
+        self._commands.sync.set(enabled)
 
     def load(self, timeout=10.0):
         """Load the selected track and return its duration.
@@ -58,7 +62,7 @@ class Deck(Group):
         """Like load(), but returns None if nothing loads within the timeout."""
         self._empty()
         _wait_out_double_tap(self._last_load)
-        self._load.fire()
+        self._commands.load.fire()
         try:
             self._connection.wait(
                 lambda: self.is_loaded and self.duration,
@@ -84,10 +88,10 @@ class Deck(Group):
         ejecting = self.is_loaded
         if ejecting:
             _wait_out_double_tap(self._last_eject)
-            self._eject.fire()
+            self._commands.eject.fire()
         try:
             wait(
-                lambda: self.is_loaded is False and self._duration == 0,
+                lambda: self.is_loaded is False and self._readings.duration == 0,
                 _REACTION_TIMEOUT,
                 f"deck {self._deck} to be empty",
             )
@@ -100,13 +104,25 @@ class Deck(Group):
     # -- state ------------------------------------------------------------
 
     @property
+    def is_playing(self):
+        return self._readings.is_playing
+
+    @property
+    def is_loaded(self):
+        return self._readings.is_loaded
+
+    @property
+    def is_synced(self):
+        return self._readings.is_synced
+
+    @property
     def duration(self):
         """In whole seconds. None if unknown or the deck is empty."""
-        return self._duration or None
+        return self._readings.duration or None
 
     @property
     def position(self):
-        fraction, duration = self._position, self.duration
+        fraction, duration = self._readings.position, self.duration
         if fraction is None or duration is None:
             return None
         return fraction * duration

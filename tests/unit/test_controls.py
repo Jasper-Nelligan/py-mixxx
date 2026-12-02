@@ -1,19 +1,19 @@
 import pytest
 
-from py_mixxx.controls import Group, Reading, Switch
+from py_mixxx.controls import CommandSet, ControlGroup, Reading, ReadingSet, Switch
 
 
-class Example(Group):
+class Example(ControlGroup):
     _name = "[Example]"
 
-    switch = Switch("switch", note=1)
-    reading = Reading("reading", "switch", note=6)
+    _commands = CommandSet(switch=Switch("switch", note=1))
+    _readings = ReadingSet(reading=Reading("reading", "switch", note=6))
 
 
-class PerDeck(Group):
+class PerDeck(ControlGroup):
     _name = "[Channel{deck}]"
 
-    switch = Switch("switch", note=1)
+    _commands = CommandSet(switch=Switch("switch", note=1))
 
 
 class FakeConnection:
@@ -39,18 +39,18 @@ def note_message(number, velocity, channel=0):
 
 
 def test_switch(example, connection):
-    example.switch.on()
-    example.switch.off()
-    example.switch.set(True)
-    example.switch.set(False)
+    example._commands.switch.on()
+    example._commands.switch.off()
+    example._commands.switch.set(True)
+    example._commands.switch.set(False)
     assert connection.sent == [note_message(1, v) for v in (127, 1, 127, 1)]
 
 
 def test_each_deck_has_its_own_channel(connection):
-    PerDeck(connection, 3).switch.on()
+    PerDeck(connection, 3)._commands.switch.on()
     assert connection.sent == [note_message(1, 127, channel=3)]
 
 
 def test_controls_cannot_be_assigned_to(example):
     with pytest.raises(AttributeError, match="Example.reading cannot be assigned to"):
-        example.reading = True
+        example._readings.reading = True

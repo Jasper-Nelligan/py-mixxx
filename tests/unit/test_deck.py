@@ -6,7 +6,8 @@ from py_mixxx.commands.deck import Deck
 START = 100.0
 GAP = deck_module._DOUBLE_TAP_GAP
 COMMANDS = {
-    getattr(Deck, name).number: name for name in ("_play", "_load", "_eject", "_sync")
+    getattr(Deck._commands, name).number: name
+    for name in ("play", "load", "eject", "sync")
 }
 
 
@@ -32,25 +33,25 @@ class FakeMixxx:
         self.report(loaded=False)
 
     def report(self, loaded, playing=False, position=0.0):
-        self.state[Deck.is_loaded, 1] = loaded
-        self.state[Deck.is_playing, 1] = playing
-        self.state[Deck._duration, 1] = 100 if loaded else 0
-        self.state[Deck._position, 1] = position
+        self.state[Deck._readings.is_loaded, 1] = loaded
+        self.state[Deck._readings.is_playing, 1] = playing
+        self.state[Deck._readings.duration, 1] = 100 if loaded else 0
+        self.state[Deck._readings.position, 1] = position
 
     def send(self, kind, channel, note, velocity):
         command = COMMANDS[note]
-        if command == "_play" and velocity < 64:
-            command = "_pause"
+        if command == "play" and velocity < 64:
+            command = "pause"
         self.sent.append((command, self.clock.now))
         if command in self.ignored:
             return
-        if command == "_load":
+        if command == "load":
             self.report(loaded=True)
-        elif command == "_eject":
+        elif command == "eject":
             # Ejecting an empty deck brings back the last track.
-            self.report(loaded=not self.state[Deck.is_loaded, 1])
-        elif command in ("_play", "_pause"):
-            self.state[Deck.is_playing, 1] = command == "_play"
+            self.report(loaded=not self.state[Deck._readings.is_loaded, 1])
+        elif command in ("play", "pause"):
+            self.state[Deck._readings.is_playing, 1] = command == "play"
 
     def wait(self, predicate, timeout, what):
         if not predicate():
@@ -87,20 +88,20 @@ def test_load_returns_the_duration(deck, method):
 
 def test_empty_deck_is_not_ejected(mixxx, deck):
     deck.load()
-    assert mixxx.commands == ["_load"]
+    assert mixxx.commands == ["load"]
 
 
 def test_playing_deck_is_stopped_and_ejected_first(mixxx, deck):
     mixxx.report(loaded=True, playing=True)
     deck.load()
-    assert mixxx.commands == ["_pause", "_eject", "_load"]
+    assert mixxx.commands == ["pause", "eject", "load"]
 
 
 def test_commands_are_never_a_double_tap(mixxx, deck):
     mixxx.report(loaded=True)
     for _ in range(3):
         deck.load()
-    for command in ("_eject", "_load"):
+    for command in ("eject", "load"):
         # A previous script may have used the deck just before the start.
         times = [START, *mixxx.times(command)]
         gaps = [later - earlier for earlier, later in zip(times, times[1:])]
@@ -109,25 +110,25 @@ def test_commands_are_never_a_double_tap(mixxx, deck):
 
 
 def test_load_times_out(mixxx, deck):
-    mixxx.ignored.add("_load")
+    mixxx.ignored.add("load")
     with pytest.raises(TimeoutError, match="deck 1 to load"):
         deck.load(timeout=0.1)
 
 
 def test_load_selected_gives_none_if_nothing_loads(mixxx, deck):
-    mixxx.ignored.add("_load")
+    mixxx.ignored.add("load")
     assert deck.load_selected(timeout=0.1) is None
 
 
 @pytest.mark.parametrize(
-    "ignored, what", [("_pause", "deck 1 to stop"), ("_eject", "deck 1 to be empty")]
+    "ignored, what", [("pause", "deck 1 to stop"), ("eject", "deck 1 to be empty")]
 )
 def test_deck_that_cannot_be_emptied(mixxx, deck, ignored, what):
     mixxx.report(loaded=True, playing=True)
     mixxx.ignored.add(ignored)
     with pytest.raises(TimeoutError, match=what):
         deck.load_selected()
-    assert "_load" not in mixxx.commands
+    assert "load" not in mixxx.commands
 
 
 # -- waiting ----------------------------------------------------------------------
