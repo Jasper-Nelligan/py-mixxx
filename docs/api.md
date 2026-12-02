@@ -6,21 +6,47 @@
 
 `PyMixxx(settings_path=None)`
 
-On the first run, `PyMixxx` installs the mapping, then exits your script with instructions for [enabling the mapping](../README.md#4-enable-the-mapping).
+Connects to a running Mixxx and returns an object you use to control its decks. Use it in a `with` statement so the connection is closed when your script finishes.
 
-On later runs, it reads your track library and connects to Mixxx. If Mixxx is still starting up, it waits for it to finish loading. Use it in a `with` statement so that the connection is closed.
+**Parameters**
 
-If the mapping has changed, such as after upgrading py-mixxx, it updates the mapping and exits your script. Restart Mixxx, then run your script again.
+- `settings_path` (optional): your Mixxx settings directory. Defaults to `%LOCALAPPDATA%\Mixxx`. Backslash paths need an `r` prefix (`r"C:\path\to\Mixxx"`); forward slashes also work (`"C:/path/to/Mixxx"`).
 
-`settings_path` is your Mixxx settings directory, and defaults to `%LOCALAPPDATA%\Mixxx`. For a path with backslashes, add `r` before the opening quote: `r"C:\path\to\Mixxx"`. Forward slashes also work: `"C:/path/to/Mixxx"`.
+**What it does**
+
+1. Installs or updates the py-mixxx controller mapping if needed (see below).
+2. Connects to Mixxx. If Mixxx is still loading, it waits up to five minutes.
+3. Reads your track library.
+
+Mixxx must be running, with the mapping enabled, before you create the object.
+
+**Exits after installing or updating the mapping**
+
+- First run: the mapping is installed and the script exits with instructions for [enabling the mapping](../README.md#4-enable-the-mapping).
+
+**Example**
+
+```python
+from py_mixxx import PyMixxx
+
+with PyMixxx() as mx:
+    mx.load_track(1, r"C:\Music\song.mp3")
+    mx.deck(1).play()
+
+# With a custom settings directory:
+with PyMixxx(r"D:\Mixxx") as mx:
+    ...
+```
 
 **Error Cases**
 
-- Exits the script if the settings directory doesn't exist or has no `mixxx.cfg` file
-- Exits the script if the track library can't be read
-- Exits the script if the mapping can't be written
-- Exits the script if the MIDI port is missing or can't be opened
-- Exits the script if Mixxx doesn't answer, or takes more than five minutes to finish loading
+The constructor exits if:
+
+- the settings directory doesn't exist or has no `mixxx.cfg`
+- the track library can't be read
+- the mapping can't be written
+- the MIDI port is missing or can't be opened
+- Mixxx doesn't answer, or takes more than five minutes to finish loading
 
 ### `deck(number)`
 
