@@ -13,6 +13,11 @@ def _wait_out_double_tap(since):
 
 
 class Deck(ControlGroup):
+    """One of Mixxx's four decks.
+
+    Get a deck with mx.deck(number).
+    """
+
     _name = "[Channel{deck}]"
 
     _commands = CommandSet(
@@ -39,19 +44,35 @@ class Deck(ControlGroup):
     # -- commands ---------------------------------------------------------
 
     def play(self):
+        """Start playing. Doesn't wait for Mixxx to confirm."""
         self._commands.play.on()
 
     def pause(self):
+        """Pause. Doesn't wait for Mixxx to confirm."""
         self._commands.play.off()
 
     # TODO is this beat sync? Should rename it if it is
     def sync(self, enabled=True):
+        """Turn tempo sync on or off. Doesn't wait for Mixxx to confirm.
+
+        Args:
+            enabled: True to turn sync on, False to turn it off.
+        """
         self._commands.sync.set(enabled)
 
     def load(self, timeout=10.0):
-        """Load the selected track and return its duration.
+        """Load the track selected in Mixxx and return its length.
 
-        Stops the deck and ejects its track first.
+        Stops and empties the deck first.
+
+        Args:
+            timeout: Seconds to wait for the track to load.
+
+        Returns:
+            The track's length in seconds.
+
+        Raises:
+            TimeoutError: Nothing loads, or the deck can't be stopped or emptied.
         """
         duration = self.load_selected(timeout)
         if duration is None:
@@ -59,7 +80,17 @@ class Deck(ControlGroup):
         return duration
 
     def load_selected(self, timeout=10.0):
-        """Like load(), but returns None if nothing loads within the timeout."""
+        """Like load(), but returns None if nothing loads.
+
+        Args:
+            timeout: Seconds to wait for the track to load.
+
+        Returns:
+            The track's length in seconds, or None if nothing loads.
+
+        Raises:
+            TimeoutError: The deck can't be stopped or emptied.
+        """
         self._empty()
         _wait_out_double_tap(self._last_load)
         self._commands.load.fire()
@@ -105,23 +136,30 @@ class Deck(ControlGroup):
 
     @property
     def is_playing(self):
+        """True or False. None if unknown."""
         return self._readings.is_playing
 
     @property
     def is_loaded(self):
+        """True or False. None if unknown."""
         return self._readings.is_loaded
 
     @property
     def is_synced(self):
+        """Whether tempo sync is on: True or False. None if unknown."""
         return self._readings.is_synced
 
     @property
     def duration(self):
-        """In whole seconds. None if unknown or the deck is empty."""
+        """Length of the track in whole seconds.
+
+        None if unknown or the deck is empty.
+        """
         return self._readings.duration or None
 
     @property
     def position(self):
+        """Seconds from the start of the track. None if unknown."""
         fraction, duration = self._readings.position, self.duration
         if fraction is None or duration is None:
             return None
@@ -129,12 +167,23 @@ class Deck(ControlGroup):
 
     @property
     def remaining(self):
+        """Seconds until the end of the track. None if unknown."""
         position = self.position
         return None if position is None else self.duration - position
 
     # -- waiting ----------------------------------------------------------
 
     def wait_position(self, seconds, timeout=None):
+        """Block until the deck reaches this many seconds from the start.
+
+        Args:
+            seconds: The position to wait for.
+            timeout: Seconds to wait. With None, waits for as long as it takes,
+                including while the deck is paused or empty.
+
+        Raises:
+            TimeoutError: The timeout runs out.
+        """
         self._connection.wait(
             lambda: (p := self.position) is not None and p >= seconds,
             timeout,
@@ -142,6 +191,16 @@ class Deck(ControlGroup):
         )
 
     def wait_remaining(self, seconds, timeout=None):
+        """Block until the deck has this many seconds or less left.
+
+        Args:
+            seconds: The time left to wait for.
+            timeout: Seconds to wait. With None, waits for as long as it takes,
+                including while the deck is paused or empty.
+
+        Raises:
+            TimeoutError: The timeout runs out.
+        """
         self._connection.wait(
             lambda: (r := self.remaining) is not None and r <= seconds,
             timeout,

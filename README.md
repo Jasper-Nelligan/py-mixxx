@@ -43,9 +43,7 @@ If your Mixxx settings directory isn't the default (`%LOCALAPPDATA%\Mixxx`), pas
 PyMixxx(r"C:\path\to\Mixxx")
 ```
 
-<!-- TODO: Replace YOUR-USERNAME with your GitHub username -->
-
-To find the path, go to **Options → Preferences → Library → Open Mixxx Settings Folder** in Mixxx. See the [API reference](https://github.com/YOUR-USERNAME/py-mixxx/blob/main/docs/api.md#constructor) for how to type it.
+To find the path, go to **Options → Preferences → Library → Open Mixxx Settings Folder** in Mixxx. Keep the `r` before the opening quote, or use forward slashes instead: `"C:/path/to/Mixxx"`.
 
 ### 4. Enable the mapping
 

@@ -12,16 +12,52 @@ from .tracks import TracksError, read_all_tracks
 
 
 class PyMixxx:
+    r"""Connects to a running Mixxx and controls its decks.
+
+    Use it in a `with` statement so the connection is closed when your script
+    finishes.
+
+    Exits your script if a failure occurs.
+
+    Example:
+        from py_mixxx import PyMixxx
+
+        with PyMixxx() as mx:
+            mx.load_track(1, r"C:\Music\song.mp3")
+            mx.deck(1).play()
+
+        # With a custom settings directory:
+        with PyMixxx(r"D:\Mixxx") as mx:
+            ...
+    """
+
     def __init__(self, settings_path=None):
-        """Install the mapping, read the tracks, then open the MIDI ports.
+        r"""Connect to Mixxx.
 
-        settings_path is the Mixxx settings directory. It defaults to
-        %LOCALAPPDATA%\\Mixxx.
+        Mixxx must be running, with the mapping enabled, before you create the
+        object.
 
-        Exits the script if the mapping is installed or updated, so that it can be
-        loaded in Mixxx. Also exits if the directory or its database is missing or
-        invalid, the mapping can't be written, a port can't be opened, or Mixxx does
-        not answer.
+        What it does:
+            1. Installs or updates the py-mixxx controller mapping if needed. On
+               the first run, it installs the mapping and exits with instructions
+               for enabling it in Mixxx.
+            2. Connects to Mixxx. If Mixxx is still loading, it waits up to five
+               minutes.
+            3. Reads your track library.
+
+        Args:
+            settings_path: Your Mixxx settings directory. Defaults to
+                %LOCALAPPDATA%\Mixxx. Backslash paths need an r prefix
+                (r"C:\path\to\Mixxx"); forward slashes also work
+                ("C:/path/to/Mixxx").
+
+        Exits the script with an error message if:
+            - the settings directory doesn't exist or has no mixxx.cfg
+            - the track library can't be read
+            - the mapping can't be written
+            - the MIDI port is missing or can't be opened
+            - Mixxx doesn't answer, or takes more than five minutes to finish
+              loading
         """
         try:
             directory = config.check_directory(settings_path)
@@ -71,19 +107,40 @@ class PyMixxx:
             )
 
     def deck(self, number):
+        """Return the Deck with this number.
+
+        Args:
+            number: The deck number, 1 to 4.
+
+        Raises:
+            ValueError: The number isn't 1 to 4.
+        """
         if number not in DECKS:
             raise ValueError(f"deck must be one of {DECKS}, got {number!r}")
         return self._decks[number]
 
     def load_track(self, deck, path):
-        """Load the track at path onto a deck, replacing its track.
+        r"""Load a library track onto a deck, replacing its track.
 
-        Exits the script if the file is not a track in the Mixxx library, the library
-        can't be read, or the track can't be loaded.
+        Reads your track library again each time, so changes from a Mixxx library
+        scan are picked up without restarting your script. Shows the main Tracks
+        view in Mixxx and empties the search box. Don't change the selection in
+        Mixxx while the script is running.
 
-        Reads the tracks again first, in case Mixxx's library has changed. Shows the
-        main Tracks view in Mixxx and empties the search box. Don't change the
-        selection in Mixxx while the script is running.
+        Args:
+            deck: The deck number, 1 to 4.
+            path: The track's file. For a path with backslashes, add r before
+                the opening quote: r"C:\Music\song.mp3". Forward slashes also
+                work: "C:/Music/song.mp3".
+
+        Raises:
+            ValueError: The deck number isn't 1 to 4.
+
+        Exits the script with an error message if:
+            - the file isn't in your library
+            - the track library can't be read or the track can't be loaded
+            - the deck can't be stopped or emptied
+            - Mixxx doesn't confirm that the library is sorted by title
         """
         target = self.deck(deck)
         print("py-mixxx: Loading tracks...", file=sys.stderr, flush=True)
