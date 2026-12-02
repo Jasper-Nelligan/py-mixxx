@@ -2,13 +2,13 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from . import config, generate_mapping
-from .commands import Deck, Library, SearchBox, Sorting
-from .connection import Connection
-from .console import redText, yellowText
-from .protocol import DECKS
-from .deck_track_loader import DeckTrackLoader, LoadError
-from .tracks import TracksError, read_all_tracks
+from . import _config as config, _generate_mapping as generate_mapping
+from ._commands import Deck, Library, SearchBox, Sorting
+from ._connection import Connection
+from ._console import redText, yellowText
+from ._protocol import DECKS
+from ._deck_track_loader import DeckTrackLoader, LoadError
+from ._tracks import TracksError, read_all_tracks
 
 
 class PyMixxx:

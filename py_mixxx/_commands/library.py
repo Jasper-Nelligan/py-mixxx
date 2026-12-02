@@ -1,6 +1,6 @@
 import time
 
-from ..controls import CommandSet, ControlGroup, FixedValue, Trigger
+from .._controls import CommandSet, ControlGroup, FixedValue, Trigger
 
 # Moving up this many times reaches the top of the sidebar, even with a lot expanded.
 _MAX_SIDEBAR_ROWS = 250

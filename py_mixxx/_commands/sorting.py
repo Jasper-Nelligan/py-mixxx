@@ -1,6 +1,6 @@
 import time
 
-from ..controls import CommandSet, ControlGroup, FixedValue, Reading, ReadingSet, Switch
+from .._controls import CommandSet, ControlGroup, FixedValue, Reading, ReadingSet, Switch
 
 _TITLE = 2
 _TIMEOUT = 5.0

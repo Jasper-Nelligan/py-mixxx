@@ -7,8 +7,8 @@ import warnings
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
 
-from .console import yellowText
-from .protocol import MAX_INTEGER
+from ._console import yellowText
+from ._protocol import MAX_INTEGER
 
 # The same filter as the Tracks view: no hidden or missing tracks.
 _QUERY = """\

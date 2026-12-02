@@ -1,6 +1,6 @@
 import pytest
 
-from py_mixxx.controls import CommandSet, ControlGroup, Reading, ReadingSet, Switch
+from py_mixxx._controls import CommandSet, ControlGroup, Reading, ReadingSet, Switch
 
 
 class Example(ControlGroup):

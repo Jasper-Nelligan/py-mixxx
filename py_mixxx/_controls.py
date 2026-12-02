@@ -1,13 +1,13 @@
-"""Define the control types that the classes in commands/ are built from."""
+"""Define the control types that the classes in _commands/ are built from."""
 
-from .protocol import DECKS, RANGE_LSB_OFFSET, RANGE_STEPS, command_channel
+from ._protocol import DECKS, RANGE_LSB_OFFSET, RANGE_STEPS, command_channel
 
 
 class ControlGroup:
     """A Mixxx control group, such as [Channel1] or [Library].
 
-    Subclasses set _name, _commands and _readings. generate_mapping.py adds
-    those controls to the Mixxx mapping files, and connection.py uses the
+    Subclasses set _name, _commands and _readings. _generate_mapping.py adds
+    those controls to the Mixxx mapping files, and _connection.py uses the
     readings to read what Mixxx sends back.
     """
 

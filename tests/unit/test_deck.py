@@ -1,7 +1,7 @@
 import pytest
 
-from py_mixxx.commands import deck as deck_module
-from py_mixxx.commands.deck import Deck
+from py_mixxx._commands import deck as deck_module
+from py_mixxx._commands.deck import Deck
 
 START = 100.0
 GAP = deck_module._DOUBLE_TAP_GAP

@@ -4,9 +4,9 @@ from unittest.mock import Mock
 
 import pytest
 
-from py_mixxx import PyMixxx, client
-from py_mixxx.deck_track_loader import LoadError
-from py_mixxx.tracks import Track, TracksError
+from py_mixxx import PyMixxx, _client as client
+from py_mixxx._deck_track_loader import LoadError
+from py_mixxx._tracks import Track, TracksError
 
 
 class FakeConnection:

@@ -13,9 +13,9 @@ from unittest import mock
 import mido
 from dotenv import dotenv_values
 
-from py_mixxx import connection, generate_mapping
-from py_mixxx.connection import PORT_NAME, Connection, _find_port
-from py_mixxx.tracks import read_all_tracks
+from py_mixxx import _connection as connection, _generate_mapping as generate_mapping
+from py_mixxx._connection import PORT_NAME, Connection, _find_port
+from py_mixxx._tracks import read_all_tracks
 
 from ..make_test_library import TRACKS, file_names, make_library
 

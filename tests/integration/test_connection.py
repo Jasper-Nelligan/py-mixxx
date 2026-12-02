@@ -2,9 +2,9 @@ import subprocess
 import sys
 
 from py_mixxx import PyMixxx
-from py_mixxx.commands import Deck
-from py_mixxx.controls import Reading
-from py_mixxx.protocol import DECKS
+from py_mixxx._commands import Deck
+from py_mixxx._controls import Reading
+from py_mixxx._protocol import DECKS
 
 from ..make_test_library import TRACKS
 from .helpers import path_of, play
@@ -45,7 +45,7 @@ def test_closing_releases_the_ports(profile, clean_decks):
 
 _CLOSE_REPEATEDLY = """
 import time
-from py_mixxx.connection import Connection
+from py_mixxx._connection import Connection
 i, end = 0, time.monotonic() + 15
 while time.monotonic() < end:
     i += 1

@@ -6,10 +6,10 @@ import time
 
 import mido
 
-from .commands import ALL_GROUPS
-from .controls import Reading
-from .midi_input import MidiInput
-from .protocol import (
+from ._commands import ALL_GROUPS
+from ._controls import Reading
+from ._midi_input import MidiInput
+from ._protocol import (
     COMMAND_CHANNEL,
     FEEDBACK_CHANNEL,
     LOADING_NOTE,

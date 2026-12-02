@@ -1,6 +1,6 @@
 """MIDI settings shared by Python and the Mixxx mapping.
 
-The controls themselves are declared in commands/.
+The controls themselves are declared in _commands/.
 """
 
 DECKS = (1, 2, 3, 4)

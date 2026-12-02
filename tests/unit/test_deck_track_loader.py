@@ -3,8 +3,8 @@ from unittest.mock import Mock
 
 import pytest
 
-from py_mixxx.deck_track_loader import DeckTrackLoader, LoadError
-from py_mixxx.tracks import Track
+from py_mixxx._deck_track_loader import DeckTrackLoader, LoadError
+from py_mixxx._tracks import Track
 
 UNIQUE = (30, 40, 50, 60)
 DUPLICATES = (30, 30, 40, 30, 50, 40)

@@ -3,7 +3,7 @@ import time
 import pytest
 
 from py_mixxx import PyMixxx
-from py_mixxx.protocol import DECKS
+from py_mixxx._protocol import DECKS
 
 from . import mixxx
 

@@ -1,5 +1,5 @@
 """
-Write py-mixxx.js and py-mixxx.midi.xml from the controls in commands/, and install
+Write py-mixxx.js and py-mixxx.midi.xml from the controls in _commands/, and install
 them in Mixxx.
 """
 
@@ -8,10 +8,10 @@ import sys
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-from .commands import ALL_GROUPS
-from .console import yellowText
-from .controls import Command, Range, Reading, FixedValue
-from .protocol import (
+from ._commands import ALL_GROUPS
+from ._console import yellowText
+from ._controls import Command, Range, Reading, FixedValue
+from ._protocol import (
     COMMAND_CHANNEL,
     DECKS,
     FEEDBACK_CHANNEL,
@@ -43,7 +43,7 @@ Then run your script again."""
 
 XML_TEMPLATE = """\
 <?xml version="1.0" encoding="utf-8"?>
-<!-- GENERATED FILE: change commands/ or generate_mapping.py in py-mixxx instead. -->
+<!-- GENERATED FILE: change _commands/ or _generate_mapping.py in py-mixxx instead. -->
 <MixxxControllerPreset mixxxVersion="2.4" schemaVersion="1">
   <info>
     <name>py-mixxx</name>

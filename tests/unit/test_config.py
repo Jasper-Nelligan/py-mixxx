@@ -1,6 +1,6 @@
 import pytest
 
-from py_mixxx import config
+from py_mixxx import _config as config
 
 
 @pytest.fixture

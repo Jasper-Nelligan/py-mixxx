@@ -5,9 +5,9 @@ from unittest.mock import Mock
 
 import pytest
 
-from py_mixxx import generate_mapping
-from py_mixxx.commands import Deck
-from py_mixxx.controls import (
+from py_mixxx import _generate_mapping as generate_mapping
+from py_mixxx._commands import Deck
+from py_mixxx._controls import (
     Command,
     CommandSet,
     ControlGroup,
@@ -18,7 +18,7 @@ from py_mixxx.controls import (
     Switch,
     Trigger,
 )
-from py_mixxx.protocol import feedback_channel
+from py_mixxx._protocol import feedback_channel
 
 
 @pytest.fixture

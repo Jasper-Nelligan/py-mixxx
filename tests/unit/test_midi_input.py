@@ -2,8 +2,8 @@ import threading
 
 import pytest
 
-from py_mixxx import midi_input
-from py_mixxx.midi_input import MidiInput
+from py_mixxx import _midi_input as midi_input
+from py_mixxx._midi_input import MidiInput
 
 NOTE_ON = [0x98, 0x10, 0x7F]
 NOTE_ON_2 = [0x98, 0x11, 0x7F]

@@ -11,7 +11,7 @@ import traceback
 import mido
 import rtmidi
 
-from .console import redText
+from ._console import redText
 
 _QUEUE_SIZE = 16384  # messages kept while Python is busy
 _POLL_INTERVAL = 0.001

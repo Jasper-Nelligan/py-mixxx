@@ -2,7 +2,7 @@ import time
 
 import pytest
 
-from py_mixxx.protocol import DECKS
+from py_mixxx._protocol import DECKS
 
 from ..make_test_library import TRACKS
 from .helpers import SETTLE, path_of, play, wait_until

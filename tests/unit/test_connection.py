@@ -3,10 +3,10 @@ import threading
 import mido
 import pytest
 
-from py_mixxx import connection as connection_module
-from py_mixxx.commands import Deck
-from py_mixxx.connection import Connection
-from py_mixxx.protocol import (
+from py_mixxx import _connection as connection_module
+from py_mixxx._commands import Deck
+from py_mixxx._connection import Connection
+from py_mixxx._protocol import (
     COMMAND_CHANNEL,
     DECKS,
     FEEDBACK_CHANNEL,

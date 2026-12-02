@@ -1,7 +1,7 @@
 // py-mixxx.js - bridge between Mixxx and an external Python script.
 //
 // GENERATED FILE: edits to py-mixxx.js are overwritten. In py-mixxx, change the
-// controls in commands/, or the logic in mapping_template.js, then run a
+// controls in _commands/, or the logic in mapping_template.js, then run a
 // script that creates PyMixxx() and restart Mixxx.
 
 var PyMixxx = {};

@@ -1,6 +1,6 @@
 import time
 
-from ..controls import CommandSet, ControlGroup, Reading, ReadingSet, Switch, Trigger
+from .._controls import CommandSet, ControlGroup, Reading, ReadingSet, Switch, Trigger
 
 # Two ejects within 0.5 s bring back an earlier track, and two loads within 0.5 s
 # can clone another deck.

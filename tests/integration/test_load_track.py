@@ -6,8 +6,8 @@ from dataclasses import replace
 
 import pytest
 
-from py_mixxx.commands import Deck
-from py_mixxx.deck_track_loader import DeckTrackLoader
+from py_mixxx._commands import Deck
+from py_mixxx._deck_track_loader import DeckTrackLoader
 
 from ..make_test_library import TRACKS
 from .helpers import SETTLE, path_of, play, wait_until
