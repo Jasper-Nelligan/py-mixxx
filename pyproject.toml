@@ -7,6 +7,8 @@ name = "py-mixxx"
 version = "0.1.0"
 description = "Control the Mixxx DJ software from Python."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dependencies = ["mido", "python-rtmidi"]
 classifiers = ["Operating System :: Microsoft :: Windows"]
@@ -18,7 +20,7 @@ test = ["pytest>=8", "pytest-timeout", "mutagen", "python-dotenv"]
 packages = ["py_mixxx"]
 
 [tool.hatch.build.targets.sdist]
-only-include = ["py_mixxx"]
+only-include = ["py_mixxx", "LICENSE"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests/unit"]  # the integration tests open Mixxx
