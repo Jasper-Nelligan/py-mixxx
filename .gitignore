@@ -23,3 +23,7 @@ Thumbs.db
 
 # Created by the integration tests
 /tests/mixxx_test_profile/
+
+# Instructions for coding agents
+CLAUDE.md
+AGENTS.md
