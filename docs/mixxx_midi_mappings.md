@@ -3,6 +3,7 @@
 Sources: the [Mixxx manual, 2.5 branch](https://github.com/mixxxdj/manual/blob/2.5/source/chapters/appendix/mixxx_controls.rst) and the Mixxx source code
 
 > Note: MIDI mappings were fetched by an AI. The list may not be complete.
+
 ## Contents
 
 - From the manual
