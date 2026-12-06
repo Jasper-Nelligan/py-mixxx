@@ -41,3 +41,7 @@ class Deck(
 
     _commands = CommandSet(**combine("Deck", _FEATURES, "COMMANDS"))
     _readings = ReadingSet(**combine("Deck", _FEATURES, "READINGS"))
+
+    def __init__(self, connection, deck=None):
+        super().__init__(connection, deck)
+        self._held_rolls = []  # loop roll lengths in beats, in the order held

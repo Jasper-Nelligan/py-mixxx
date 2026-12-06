@@ -15,7 +15,7 @@ class PyMixxx:
     r"""Connects to a running Mixxx and controls its decks.
 
     Use it in a `with` statement so the connection is closed when your script
-    finishes.
+    finishes. Leaving the block also lets go of any loop rolls still held.
 
     Exits your script if a failure occurs.
 
@@ -95,7 +95,12 @@ class PyMixxx:
         return self
 
     def __exit__(self, *exc):
-        self._connection.close()
+        # A roll left held would keep the deck looping after the script ends.
+        try:
+            for deck in self._decks.values():
+                deck.end_roll()
+        finally:
+            self._connection.close()
 
     def _read_tracks(self):
         try:

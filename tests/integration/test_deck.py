@@ -185,3 +185,24 @@ def test_beat_loop_leaves_a_saved_loop_alone(mx, deck):
         positions.add(deck.position)
     assert min(positions) > 4.6
     assert deck.loop_position(1) == pytest.approx(4.0)
+
+
+def test_loop_roll(mx, deck):
+    play(mx, 1)
+    deck.wait_position(1, timeout=10)
+    assert deck.start_roll(1) is True
+    wait_until(mx, lambda: deck.is_looping, "the roll to start")
+    start = time.monotonic()
+    rolled_from = deck.position
+
+    # A 1-beat roll at 120 BPM lasts 0.5 s, so the deck stays within it.
+    time.sleep(1)
+    assert deck.position == pytest.approx(rolled_from, abs=0.6)
+    assert deck.start_roll(0.5) is True
+    time.sleep(1)
+
+    assert deck.end_roll() is True
+    wait_until(mx, lambda: not deck.is_looping, "the roll to end")
+    # Playback carries on from where it would have been without the roll.
+    expected = rolled_from + time.monotonic() - start
+    assert deck.position == pytest.approx(expected, abs=0.6)

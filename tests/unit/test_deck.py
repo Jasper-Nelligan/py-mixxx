@@ -466,6 +466,68 @@ def test_start_loop_needs_a_track(loaded):
     assert connection.sent == []
 
 
+@pytest.mark.parametrize(
+    "beats, key",
+    [
+        (1 / 32, "beatlooproll_0.03125_activate"),
+        (0.5, "beatlooproll_0.5_activate"),
+        (1, "beatlooproll_1_activate"),
+        (512, "beatlooproll_512_activate"),
+    ],
+)
+def test_start_roll(beats, key):
+    connection = Recorder()
+    connection.state[Deck._readings.is_loaded, 1] = True
+    assert Deck(connection, 1).start_roll(beats) is True
+    (name,) = fired(connection)
+    command = getattr(Deck._commands, name)
+    assert (command.key, command.kind) == (key, "roll")
+    assert connection.sent[0][1]["velocity"] == 127
+
+
+@pytest.mark.parametrize("beats", [0, 3, 0.3, 1024, True, "4", None])
+def test_start_roll_lengths(beats):
+    connection = Recorder()
+    connection.state[Deck._readings.is_loaded, 1] = True
+    with pytest.raises(ValueError, match="beats must be"):
+        Deck(connection, 1).start_roll(beats)
+    assert connection.sent == []
+
+
+@pytest.mark.parametrize("loaded", [False, None])
+def test_start_roll_needs_a_track(loaded):
+    connection = Recorder()
+    connection.state[Deck._readings.is_loaded, 1] = loaded
+    deck = Deck(connection, 1)
+    assert deck.start_roll(4) is False
+    assert deck.end_roll() is False
+    assert connection.sent == []
+
+
+def test_start_roll_twice():
+    connection = Recorder()
+    connection.state[Deck._readings.is_loaded, 1] = True
+    deck = Deck(connection, 1)
+    assert deck.start_roll(4) is True
+    assert deck.start_roll(4) is False
+    assert fired(connection) == ["beatlooproll_4"]
+
+
+def test_end_roll_lets_go_oldest_first():
+    connection = Recorder()
+    connection.state[Deck._readings.is_loaded, 1] = True
+    deck = Deck(connection, 1)
+    for beats in (4, 2, 0.5):
+        deck.start_roll(beats)
+    connection.sent.clear()
+    assert deck.end_roll() is True
+    assert fired(connection) == ["beatlooproll_4", "beatlooproll_2", "beatlooproll_0_5"]
+    assert {fields["velocity"] for _, fields in connection.sent} == {1}
+    connection.sent.clear()
+    assert deck.end_roll() is False
+    assert connection.sent == []
+
+
 # -- beats ------------------------------------------------------------------------
 
 

@@ -1,4 +1,4 @@
-from ..._controls import BeatLoop, Reading, Trigger
+from ..._controls import BeatLoop, LoopRoll, Reading, Trigger
 from .hotcues import (
     SLOTS_PER_KIND,
     STATUS_ACTIVE,
@@ -24,11 +24,18 @@ for _slot in _LOOP_SLOTS:
 # Mixxx's beatloop_X_activate sizes, in beats: 1/32 up to 512.
 BEAT_LOOP_SIZES = tuple(2.0**n for n in range(-5, 10))
 _BEAT_LOOP_NAMES = {}
+_ROLL_NAMES = {}
 for _i, _size in enumerate(BEAT_LOOP_SIZES):
     # Command names are attribute names, so they can't hold a dot.
-    _name = "beatloop_" + f"{_size:g}".replace(".", "_")
-    _BEAT_LOOP_NAMES[_size] = _name
-    COMMANDS[_name] = BeatLoop(f"beatloop_{_size:g}_activate", note=0x48 + _i)
+    _suffix = f"{_size:g}".replace(".", "_")
+    _BEAT_LOOP_NAMES[_size] = f"beatloop_{_suffix}"
+    COMMANDS[f"beatloop_{_suffix}"] = BeatLoop(
+        f"beatloop_{_size:g}_activate", note=0x48 + _i
+    )
+    _ROLL_NAMES[_size] = f"beatlooproll_{_suffix}"
+    COMMANDS[f"beatlooproll_{_suffix}"] = LoopRoll(
+        f"beatlooproll_{_size:g}_activate", note=0x57 + _i
+    )
 
 READINGS = dict(
     is_looping=Reading("loop_enabled", "switch", note=0x25),
@@ -41,10 +48,24 @@ def _slot(number):
     return number + SLOTS_PER_KIND
 
 
-class Loops(_Slots):
-    """Deck methods for loops: beat loops and saved loops.
+def _check_beats(beats):
+    # bool is an int, but True as a length is surely a mistake.
+    if (
+        not isinstance(beats, (int, float))
+        or isinstance(beats, bool)
+        or beats not in _BEAT_LOOP_NAMES
+    ):
+        raise ValueError(
+            "beats must be 1/32, 1/16, 1/8, 1/4, 1/2 or a power of 2 "
+            f"up to 512, got {beats!r}"
+        )
 
-    A beat loop is set at the deck's current position with start_loop.
+
+class Loops(_Slots):
+    """Deck methods for loops: beat loops, loop rolls and saved loops.
+
+    A beat loop is set at the deck's current position with start_loop. A loop
+    roll is held with start_roll and let go with end_roll.
 
     Saved loops are in Mixxx's hotcue slots 9-16 and must be set in Mixxx
     beforehand. py-mixxx never sets, edits or deletes them, and can't change
@@ -74,19 +95,68 @@ class Loops(_Slots):
         Raises:
             ValueError: beats isn't one of the lengths above.
         """
-        # bool is an int, but True as a length is surely a mistake.
-        if (
-            not isinstance(beats, (int, float))
-            or isinstance(beats, bool)
-            or beats not in _BEAT_LOOP_NAMES
-        ):
-            raise ValueError(
-                "beats must be 1/32, 1/16, 1/8, 1/4, 1/2 or a power of 2 "
-                f"up to 512, got {beats!r}"
-            )
+        _check_beats(beats)
         if not self.is_loaded:
             return False
         getattr(self._commands, _BEAT_LOOP_NAMES[beats]).fire()
+        return True
+
+    def start_roll(self, beats):
+        """Hold a loop roll of some beats, from the nearest beat.
+
+        The deck loops those beats until end_roll is called. Then playback
+        jumps to where the track would have been without the roll. While a
+        roll is held, call start_roll again with another length to change the
+        loop's length; for a build-up, use shorter and shorter lengths, timed
+        by your script. Rolls are the only way to change a loop's length while
+        it is on.
+
+        Any loop that is on before the first roll is turned off, so a saved
+        loop is never changed, and it doesn't come back when the roll ends.
+        Needs a track with a beatgrid, or Mixxx ignores it.
+
+        A roll turns Mixxx's slip mode on, and off again when it ends, even if
+        it was on before. Leaves Mixxx's quantize on for the deck, which also
+        snaps cues to beats. Doesn't wait for Mixxx to confirm.
+
+        Held rolls are let go when your script leaves its `with PyMixxx()`
+        block, even if it exits with an error.
+
+        Args:
+            beats: The roll's length in beats: 1/32, 1/16, 1/8, 1/4, 1/2, 1,
+                2, 4, 8, 16, 32, 64, 128, 256 or 512.
+
+        Returns:
+            True if the command was sent. False if this length is already
+            held, the deck is empty, or it is unknown whether it is loaded.
+
+        Raises:
+            ValueError: beats isn't one of the lengths above.
+        """
+        _check_beats(beats)
+        if beats in self._held_rolls or not self.is_loaded:
+            return False
+        getattr(self._commands, _ROLL_NAMES[beats]).on()
+        self._held_rolls.append(beats)
+        return True
+
+    def end_roll(self):
+        """Let go of every loop roll held with start_roll.
+
+        Playback jumps to where the track would have been without the roll,
+        and slip mode turns off. A loop that was on before the roll stays off.
+        Doesn't wait for Mixxx to confirm.
+
+        Returns:
+            True if the commands were sent. False if no roll is held.
+        """
+        if not self._held_rolls:
+            return False
+        # Letting go of a length that isn't the newest changes nothing, so the
+        # loop keeps its length until the last one is let go.
+        for beats in self._held_rolls:
+            getattr(self._commands, _ROLL_NAMES[beats]).off()
+        self._held_rolls.clear()
         return True
 
     def jump_to_loop(self, number):

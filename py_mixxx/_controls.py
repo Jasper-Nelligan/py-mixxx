@@ -175,6 +175,20 @@ class BeatLoop(Command):
         super().__init__(key, note)
 
 
+class LoopRoll(Command):
+    """Holds or releases a loop roll; sent as a note.
+
+    On the first press while no roll is held, the mapping exits any loop that is
+    on. Every press turns quantize on, then sets key to 1. A release sets it to 0.
+    """
+
+    kind = "roll"
+    _sender = _SwitchSender
+
+    def __init__(self, key, *, note):
+        super().__init__(key, note)
+
+
 class FixedValue(Command):
     """Always set to the same value; sent as a note."""
 

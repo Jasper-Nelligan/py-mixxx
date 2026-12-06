@@ -8,9 +8,12 @@ var PyMixxx = {};
 PyMixxx.connections = [];
 PyMixxx.connected = [];  // the feedback signals that Mixxx has a control for
 
-// "channel:note" -> Mixxx control to switch, trigger, set to a fixed value or start
-// a beat loop with
+// "channel:note" -> Mixxx control to switch, trigger, set to a fixed value, start
+// a beat loop with or hold a loop roll with
 PyMixxx.commands = __COMMANDS__;
+
+// group -> keys of the loop rolls held there
+PyMixxx.heldRolls = {};
 
 // "channel:first CC" -> Mixxx control to set to a value in a range
 PyMixxx.ranges = __RANGES__;
@@ -203,9 +206,31 @@ PyMixxx.note = function (channel, control, value) {
         engine.setValue(command.group, "quantize", 1);
         engine.setValue(command.group, command.key, 1);
         engine.setValue(command.group, command.key, 0);
+    } else if (command.kind === "roll") {
+        PyMixxx.roll(command, value >= 64);
     } else {
         engine.setValue(command.group, command.key, value >= 64 ? 1 : 0);
     }
+};
+
+PyMixxx.roll = function (command, press) {
+    var held = PyMixxx.heldRolls[command.group] || [];
+    PyMixxx.heldRolls[command.group] = held;
+    var index = held.indexOf(command.key);
+    if (!press) {
+        if (index >= 0) { held.splice(index, 1); }
+        engine.setValue(command.group, command.key, 0);
+        return;
+    }
+    // Like beatloop, a roll could resize a saved loop that is on, so exit that loop
+    // first. A held roll also turns loop_enabled on, so it is left alone to stack.
+    if (held.length === 0 && engine.getValue(command.group, "loop_enabled") > 0) {
+        engine.setValue(command.group, "reloop_toggle", 1);
+        engine.setValue(command.group, "reloop_toggle", 0);
+    }
+    if (index < 0) { held.push(command.key); }
+    engine.setValue(command.group, "quantize", 1);
+    engine.setValue(command.group, command.key, 1);
 };
 
 PyMixxx.cc = function (channel, control, value) {

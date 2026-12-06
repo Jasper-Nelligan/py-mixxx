@@ -88,6 +88,18 @@ def test_connection_is_closed_after_an_error(settings):
     assert mx._connection.closed
 
 
+def test_held_rolls_are_let_go_on_exit(settings):
+    with pytest.raises(KeyError):
+        with PyMixxx(settings) as mx:
+            deck = mx.deck(2)
+            mx._connection.state[type(deck)._readings.is_loaded, 2] = True
+            deck.start_roll(4)
+            raise KeyError
+    (_, pressed), (_, released) = mx._connection.sent
+    assert released == dict(pressed, velocity=1)
+    assert mx._connection.closed
+
+
 # -- decks ------------------------------------------------------------------------
 
 
