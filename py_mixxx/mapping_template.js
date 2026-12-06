@@ -34,9 +34,16 @@ PyMixxx.send = function (signal, value) {
         midi.sendShortMsg(__NOTE_ON__ | signal.channel, signal.number, value > 0 ? 127 : 1);
         return;
     }
-    var scaled = signal.kind === "fraction" ? value * 16383 : value;
-    var v = Math.min(Math.max(Math.round(scaled), 0), 16383);
+    var scaled = value;
+    var top = 16383;
     if (signal.kind === "fraction") {
+        scaled = value * 16383;
+    } else if (signal.kind === "range") {
+        scaled = (value - signal.minimum) / (signal.maximum - signal.minimum) * __STEPS__;
+        top = __STEPS__;
+    }
+    var v = Math.min(Math.max(Math.round(scaled), 0), top);
+    if (signal.kind === "fraction" || signal.kind === "range") {
         // skip changes too small to show up in 14 bits
         if (v === signal.last) { return; }
         signal.last = v;

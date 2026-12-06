@@ -54,3 +54,18 @@ def test_each_deck_has_its_own_channel(connection):
 def test_controls_cannot_be_assigned_to(example):
     with pytest.raises(AttributeError, match="Example.reading cannot be assigned to"):
         example._readings.reading = True
+
+
+@pytest.mark.parametrize(
+    "limits",
+    [{}, {"minimum": 0}, {"maximum": 1}, {"minimum": 1, "maximum": 1}],
+)
+def test_range_reading_needs_minimum_below_maximum(limits):
+    with pytest.raises(ValueError, match="needs minimum < maximum"):
+        Reading("r", "range", cc=1, lsb=2, **limits)
+
+
+@pytest.mark.parametrize("kind", ["integer", "fraction"])
+def test_only_range_readings_take_limits(kind):
+    with pytest.raises(ValueError, match="only kind 'range'"):
+        Reading("r", kind, cc=1, lsb=2, minimum=0, maximum=1)

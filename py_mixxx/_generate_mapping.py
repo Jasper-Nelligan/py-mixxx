@@ -120,6 +120,8 @@ def feedback_table():
             _claim(notes, channel, reading.number, reading.label)
         else:
             row["lsb"] = reading.lsb
+            if reading.kind == "range":
+                row.update(minimum=reading.minimum, maximum=reading.maximum)
             _claim(ccs, channel, reading.number, reading.label)
             _claim(ccs, channel, reading.lsb, reading.label)
         rows.append(row)

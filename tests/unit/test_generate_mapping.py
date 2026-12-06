@@ -178,3 +178,16 @@ def test_error_leaves_the_old_files(installed, js_path, monkeypatch):
         generate_mapping.install(installed)
 
     assert js_path.read_bytes() == b"old"
+
+
+def test_range_reading_has_its_limits(use_groups):
+    use_groups(
+        group(reading=Reading("reading", "range", cc=1, lsb=2, minimum=-1, maximum=1))
+    )
+    (row,) = generate_mapping.feedback_table()
+    assert (row["kind"], row["minimum"], row["maximum"]) == ("range", -1, 1)
+
+
+def test_real_controls_do_not_collide():
+    generate_mapping.command_tables()
+    generate_mapping.feedback_table()

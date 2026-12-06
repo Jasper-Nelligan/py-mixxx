@@ -12,6 +12,11 @@ from py_mixxx._tracks import Track, TracksError
 class FakeConnection:
     def __init__(self):
         self.closed = False
+        self.sent = []
+        self.state = {}
+
+    def send(self, kind, **fields):
+        self.sent.append((kind, fields))
 
     def close(self):
         self.closed = True
@@ -96,6 +101,20 @@ def test_invalid_deck_is_reported_before_a_missing_track(mx, tmp_path):
     with pytest.raises(ValueError, match="deck must be one of"):
         mx.load_track(5, tmp_path / "missing.mp3")
 
+
+
+# -- crossfader -------------------------------------------------------------------
+
+
+def test_crossfader(mx):
+    assert mx.crossfader is None
+    mx.set_crossfader(0.5)
+    assert len(mx._connection.sent) == 2
+
+
+def test_crossfader_out_of_range(mx):
+    with pytest.raises(ValueError, match="must be from -1.0 to 1.0"):
+        mx.set_crossfader(2)
 
 # -- loading ----------------------------------------------------------------------
 

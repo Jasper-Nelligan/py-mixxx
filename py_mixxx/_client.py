@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 from . import _config as config, _generate_mapping as generate_mapping
-from ._commands import Deck, Library, SearchBox, Sorting
+from ._commands import Deck, Library, Mixer, SearchBox, Sorting
 from ._connection import Connection
 from ._console import redText, yellowText
 from ._protocol import DECKS
@@ -83,6 +83,7 @@ class PyMixxx:
             sys.exit(color(f"py-mixxx: {error}"))
         self._decks = {deck: Deck(self._connection, deck) for deck in DECKS}
         self._library = Library(self._connection)
+        self._mixer = Mixer(self._connection)
         self._track_loader = DeckTrackLoader(
             self._tracks,
             self._library,
@@ -118,6 +119,31 @@ class PyMixxx:
         if number not in DECKS:
             raise ValueError(f"deck must be one of {DECKS}, got {number!r}")
         return self._decks[number]
+
+    def set_crossfader(self, position):
+        """Move the crossfader.
+
+        The crossfader blends only the decks assigned to its left or right side.
+        Decks in the center ignore it. See Deck.set_orientation(). Moves
+        straight to the position, and doesn't wait for Mixxx to confirm.
+
+        Args:
+            position: -1.0 for full left, 0.0 for the middle, 1.0 for full
+                right, or anything in between.
+
+        Raises:
+            ValueError: position is outside -1.0 to 1.0.
+        """
+        self._mixer.set_crossfader(position)
+
+    @property
+    def crossfader(self):
+        """The crossfader's position, from -1.0 (full left) to 1.0 (full right).
+
+        Returns:
+            The latest position Mixxx reported, or None if unknown.
+        """
+        return self._mixer.crossfader
 
     def load_track(self, deck, path):
         r"""Load a library track onto a deck, replacing its track.

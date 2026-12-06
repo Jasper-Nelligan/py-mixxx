@@ -1,0 +1,66 @@
+import time
+
+import pytest
+
+from py_mixxx._protocol import DECKS
+
+from .helpers import DEFAULT_CROSSFADER, DEFAULT_SIDES, SETTLE, wait_until
+
+
+# -- crossfader -------------------------------------------------------------------
+
+
+# These fall exactly on a step, so they should come back exactly.
+@pytest.mark.parametrize("position", [-1.0, -0.5, 0.0, 0.5, 1.0])
+def test_crossfader_round_trip(mx, position):
+    if position == 0.0:
+        mx.set_crossfader(1.0)  # 0.0 is where it starts, so move it away first
+        wait_until(mx, lambda: mx.crossfader == 1.0, "the crossfader to move")
+    mx.set_crossfader(position)
+    wait_until(
+        mx, lambda: mx.crossfader == position, f"the crossfader to reach {position}"
+    )
+
+
+def test_crossfader_between_steps(mx):
+    mx.set_crossfader(0.123)
+    wait_until(
+        mx,
+        lambda: mx.crossfader == pytest.approx(0.123, abs=1e-3),
+        "the crossfader to reach 0.123",
+    )
+
+
+def test_crossfader_starts_known(mx):
+    assert mx.crossfader == DEFAULT_CROSSFADER
+
+
+# -- deck sides -------------------------------------------------------------------
+
+
+def test_sides_start_known(mx):
+    assert {n: mx.deck(n).orientation for n in DECKS} == DEFAULT_SIDES
+
+
+@pytest.mark.parametrize("number", DECKS)
+@pytest.mark.parametrize("side", ["left", "center", "right"])
+def test_set_orientation(mx, number, side):
+    deck = mx.deck(number)
+    if deck.orientation == side:
+        other = "center" if side != "center" else "left"
+        deck.set_orientation(other)
+        wait_until(mx, lambda: deck.orientation == other, f"deck {number} to move")
+    deck.set_orientation(side)
+    wait_until(
+        mx, lambda: deck.orientation == side, f"deck {number} to be on the {side}"
+    )
+
+    time.sleep(SETTLE)
+    others = {n: mx.deck(n).orientation for n in DECKS if n != number}
+    assert others == {n: s for n, s in DEFAULT_SIDES.items() if n != number}
+
+
+def test_centre_spelling(mx):
+    deck = mx.deck(1)
+    deck.set_orientation("centre")
+    wait_until(mx, lambda: deck.orientation == "center", "deck 1 to be in the center")

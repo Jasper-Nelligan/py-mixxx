@@ -1,11 +1,22 @@
 import time
 
-from .._controls import CommandSet, ControlGroup, Reading, ReadingSet, Switch, Trigger
+from .._controls import (
+    CommandSet,
+    ControlGroup,
+    FixedValue,
+    Reading,
+    ReadingSet,
+    Switch,
+    Trigger,
+)
 
 # Two ejects within 0.5 s bring back an earlier track, and two loads within 0.5 s
 # can clone another deck.
 _DOUBLE_TAP_GAP = 0.6
 _REACTION_TIMEOUT = 5.0
+
+# Mixxx's orientation values, in order
+_SIDES = ("left", "center", "right")
 
 
 def _wait_out_double_tap(since):
@@ -25,6 +36,9 @@ class Deck(ControlGroup):
         load=Trigger("LoadSelectedTrack", note=5),
         sync=Switch("sync_enabled", note=7),
         eject=Trigger("eject", note=11),
+        orientation_left=FixedValue("orientation", 0, note=12),
+        orientation_center=FixedValue("orientation", 1, note=13),
+        orientation_right=FixedValue("orientation", 2, note=14),
     )
 
     # In this order when the mapping starts
@@ -34,6 +48,7 @@ class Deck(ControlGroup):
         is_loaded=Reading("track_loaded", "switch", note=0x22),
         is_synced=Reading("sync_enabled", "switch", note=0x23),
         position=Reading("playposition", "fraction", cc=0x11, lsb=0x31),
+        orientation=Reading("orientation", "integer", cc=0x12, lsb=0x32),
     )
 
     def __init__(self, connection, deck):
@@ -59,6 +74,25 @@ class Deck(ControlGroup):
             enabled: True to turn sync on, False to turn it off.
         """
         self._commands.sync.set(enabled)
+
+    def set_orientation(self, side):
+        """Assign the deck to a side of the crossfader.
+
+        A deck on the left or right is blended by the crossfader. A deck in the
+        center ignores the crossfader and always plays at full volume. Mixxx
+        keeps the assignment between sessions. Doesn't wait for Mixxx to
+        confirm.
+
+        Args:
+            side: "left", "center" or "right". "centre" also works.
+
+        Raises:
+            ValueError: side isn't one of those.
+        """
+        side = "center" if side == "centre" else side
+        if side not in _SIDES:
+            raise ValueError(f"side must be 'left', 'center' or 'right', got {side!r}")
+        getattr(self._commands, f"orientation_{side}").fire()
 
     def load(self, timeout=10.0):
         """Load the track selected in Mixxx and return its length.
@@ -148,6 +182,21 @@ class Deck(ControlGroup):
     def is_synced(self):
         """Whether tempo sync is on: True or False. None if unknown."""
         return self._readings.is_synced
+
+    @property
+    def orientation(self):
+        """The side of the crossfader the deck is assigned to.
+
+        Mixxx keeps each deck's side between sessions, so read this rather than
+        assuming the defaults (decks 1 and 3 on the left, 2 and 4 on the right).
+
+        Returns:
+            "left", "center" or "right". None if unknown.
+        """
+        value = self._readings.orientation
+        if value is None or not 0 <= value < len(_SIDES):
+            return None
+        return _SIDES[value]
 
     @property
     def duration(self):

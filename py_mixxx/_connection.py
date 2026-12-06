@@ -13,6 +13,7 @@ from ._protocol import (
     COMMAND_CHANNEL,
     FEEDBACK_CHANNEL,
     LOADING_NOTE,
+    RANGE_STEPS,
     RESEND_NOTE,
     RESENT_NOTE,
     feedback_channel,
@@ -151,4 +152,8 @@ class Connection:
         combined = (high << 7) | value
         if reading.kind == "fraction":
             combined /= 16383
+        elif reading.kind == "range":
+            span = reading.maximum - reading.minimum
+            step = min(combined, RANGE_STEPS)
+            combined = reading.minimum + span * step / RANGE_STEPS
         self.state[reading, deck] = combined

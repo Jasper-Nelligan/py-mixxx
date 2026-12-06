@@ -153,3 +153,46 @@ def test_waits_time_out_while_empty(deck):
         deck.wait_position(0, timeout=1)
     with pytest.raises(TimeoutError):
         deck.wait_remaining(1000, timeout=1)
+
+
+# -- crossfader side --------------------------------------------------------------
+
+
+class Recorder:
+    def __init__(self):
+        self.sent = []
+        self.state = {}
+
+    def send(self, kind, **fields):
+        self.sent.append((kind, fields))
+
+
+@pytest.mark.parametrize(
+    "side, value", [("left", 0), ("center", 1), ("centre", 1), ("right", 2)]
+)
+def test_set_orientation(side, value):
+    connection = Recorder()
+    Deck(connection, 3).set_orientation(side)
+    (kind, fields), = connection.sent
+    command = {c.number: c for c in Deck._commands}[fields["note"]]
+    assert kind == "note_on"
+    assert fields["channel"] == 3
+    assert (command.key, command.value) == ("orientation", value)
+
+
+@pytest.mark.parametrize("side", ["middle", "Left", 0, None])
+def test_set_orientation_rejects_unknown_sides(side):
+    connection = Recorder()
+    with pytest.raises(ValueError, match="side must be"):
+        Deck(connection, 1).set_orientation(side)
+    assert connection.sent == []
+
+
+@pytest.mark.parametrize(
+    "value, side", [(None, None), (0, "left"), (1, "center"), (2, "right"), (3, None)]
+)
+def test_orientation(value, side):
+    connection = Recorder()
+    if value is not None:
+        connection.state[Deck._readings.orientation, 2] = value
+    assert Deck(connection, 2).orientation == side

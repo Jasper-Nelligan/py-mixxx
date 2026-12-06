@@ -6,6 +6,11 @@ from . import mixxx
 # Long enough for an unwanted change to be reported, before checking there is none.
 SETTLE = 0.5
 
+# Mixxx's defaults. It saves both between sessions, so a test that changes them
+# would otherwise change them for the tests after it, and for later runs.
+DEFAULT_SIDES = {1: "left", 2: "right", 3: "left", 4: "right"}
+DEFAULT_CROSSFADER = 0.0
+
 
 def path_of(title):
     """The path of the track with a title."""

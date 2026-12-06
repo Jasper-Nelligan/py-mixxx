@@ -199,21 +199,32 @@ class Reading(_Control):
       "integer"   0..16383, sent as two CCs: cc has the high 7 bits, lsb the low
       "fraction"  0.0..1.0, sent like "integer", and only when it changes
                   by at least 1/16383
+      "range"     minimum..maximum, sent like "integer" as a step out of
+                  RANGE_STEPS, and only when the step changes
     """
 
-    def __init__(self, key, kind, *, note=None, cc=None, lsb=None):
+    def __init__(
+        self, key, kind, *, note=None, cc=None, lsb=None, minimum=None, maximum=None
+    ):
         super().__init__(key)
         if kind == "switch":
             if note is None or cc is not None or lsb is not None:
                 raise ValueError(f"{key}: kind 'switch' needs note only")
-        elif kind in ("integer", "fraction"):
+        elif kind in ("integer", "fraction", "range"):
             if note is not None or cc is None or lsb is None:
                 raise ValueError(f"{key}: kind {kind!r} needs cc and lsb only")
         else:
             raise ValueError(f"{key}: unknown kind {kind!r}")
+        if kind == "range":
+            if minimum is None or maximum is None or not minimum < maximum:
+                raise ValueError(f"{key}: kind 'range' needs minimum < maximum")
+        elif minimum is not None or maximum is not None:
+            raise ValueError(f"{key}: only kind 'range' takes minimum and maximum")
         self.kind = kind
         self.number = note if kind == "switch" else cc
         self.lsb = lsb
+        self.minimum = minimum
+        self.maximum = maximum
 
     def _bind(self, group):
         return group._connection.state.get((self, group._deck))

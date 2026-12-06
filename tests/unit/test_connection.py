@@ -4,7 +4,7 @@ import mido
 import pytest
 
 from py_mixxx import _connection as connection_module
-from py_mixxx._commands import Deck
+from py_mixxx._commands import Deck, Mixer
 from py_mixxx._connection import Connection
 from py_mixxx._protocol import (
     COMMAND_CHANNEL,
@@ -12,6 +12,7 @@ from py_mixxx._protocol import (
     FEEDBACK_CHANNEL,
     LOADING_NOTE,
     MAX_INTEGER,
+    RANGE_STEPS,
     RESEND_NOTE,
     RESENT_NOTE,
     command_channel,
@@ -224,6 +225,29 @@ def test_deck_commands_do_not_match_readings(connection, note, cc):
     cc(DURATION.lsb, 1, channel=command_channel(1))
     assert connection.state == before
 
+
+
+@pytest.mark.parametrize(
+    "step, expected",
+    [(0, -1.0), (RANGE_STEPS // 4, -0.5), (RANGE_STEPS // 2, 0.0), (RANGE_STEPS, 1.0)],
+)
+def test_range(connection, cc, step, expected):
+    crossfader = Mixer._readings.crossfader
+    cc(crossfader.number, step >> 7, channel=FEEDBACK_CHANNEL)
+    cc(crossfader.lsb, step & 0x7F, channel=FEEDBACK_CHANNEL)
+    assert Mixer(connection).crossfader == expected
+
+
+def test_range_above_the_last_step_is_the_maximum(connection, cc):
+    crossfader = Mixer._readings.crossfader
+    cc(crossfader.number, 0x7F, channel=FEEDBACK_CHANNEL)
+    cc(crossfader.lsb, 0x7F, channel=FEEDBACK_CHANNEL)
+    assert Mixer(connection).crossfader == 1.0
+
+
+def test_orientation(deck, value):
+    value(Deck._readings.orientation, 2)
+    assert deck.orientation == "right"
 
 # -- waiting ----------------------------------------------------------------------
 
