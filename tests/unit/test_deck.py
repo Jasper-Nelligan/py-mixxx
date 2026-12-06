@@ -300,6 +300,136 @@ def test_cue(loaded, cue, expected):
     assert Deck(connection, 1).cue == expected
 
 
+# -- hotcues and loops -----------------------------------------------------------
+
+
+def slot_recorder(slot, slot_type, status=1, playing=False, loaded=True):
+    connection = Recorder()
+    readings = Deck._readings
+    connection.state[readings.is_loaded, 1] = loaded
+    connection.state[readings.is_playing, 1] = playing
+    connection.state[getattr(readings, f"hotcue_{slot}_type"), 1] = slot_type
+    connection.state[getattr(readings, f"hotcue_{slot}_status"), 1] = status
+    connection.state[getattr(readings, f"hotcue_{slot}_position"), 1] = 12.5
+    return connection
+
+
+def fired(connection):
+    """The names of the deck 1 commands sent, in order."""
+    names = {c.number: name for name, c in Deck._commands._by_name.items()}
+    assert all(fields["channel"] == 1 for _, fields in connection.sent)
+    return [names[fields["note"]] for _, fields in connection.sent]
+
+
+@pytest.mark.parametrize(
+    "method, command",
+    [("jump_to_hotcue", "goto"), ("play_from_hotcue", "gotoandplay")],
+)
+def test_go_to_hotcue(method, command):
+    connection = slot_recorder(3, 1)
+    assert getattr(Deck(connection, 1), method)(3) is True
+    assert fired(connection) == [f"hotcue_3_{command}"]
+
+
+@pytest.mark.parametrize("method", ["jump_to_hotcue", "play_from_hotcue"])
+@pytest.mark.parametrize("slot_type", [0, 4, 5, None])
+def test_go_to_hotcue_needs_a_hotcue(method, slot_type):
+    connection = slot_recorder(3, slot_type)
+    assert getattr(Deck(connection, 1), method)(3) is False
+    assert connection.sent == []
+
+
+def test_go_to_hotcue_needs_a_track():
+    connection = slot_recorder(3, 1, loaded=False)
+    assert Deck(connection, 1).jump_to_hotcue(3) is False
+    assert connection.sent == []
+
+
+@pytest.mark.parametrize(
+    "method",
+    [
+        "jump_to_hotcue",
+        "play_from_hotcue",
+        "has_hotcue",
+        "hotcue_position",
+        "jump_to_loop",
+        "has_loop",
+        "loop_position",
+    ],
+)
+@pytest.mark.parametrize("number", [0, 9, "1", 1.0, True])
+def test_slot_numbers(method, number):
+    connection = Recorder()
+    with pytest.raises(ValueError, match="must be from 1 to 8"):
+        getattr(Deck(connection, 1), method)(number)
+    assert connection.sent == []
+
+
+@pytest.mark.parametrize(
+    "slot_type, loaded, has, position",
+    [
+        (1, True, True, 12.5),
+        (4, True, False, None),
+        (None, True, None, None),
+        (1, False, None, None),
+    ],
+)
+def test_hotcue_state(slot_type, loaded, has, position):
+    deck = Deck(slot_recorder(8, slot_type, loaded=loaded), 1)
+    assert deck.has_hotcue(8) is has
+    assert deck.hotcue_position(8) == position
+
+
+@pytest.mark.parametrize(
+    "slot_type, loaded, has, position",
+    [
+        (4, True, True, 12.5),
+        (1, True, False, None),
+        (None, True, None, None),
+        (4, False, None, None),
+    ],
+)
+def test_loop_state(slot_type, loaded, has, position):
+    deck = Deck(slot_recorder(9, slot_type, loaded=loaded), 1)
+    assert deck.has_loop(1) is has
+    assert deck.loop_position(1) == position
+
+
+def test_jump_to_loop_while_playing():
+    connection = slot_recorder(16, 4, playing=True)
+    assert Deck(connection, 1).jump_to_loop(8) is True
+    assert fired(connection) == ["hotcue_16_gotoandloop"]
+
+
+@pytest.mark.parametrize(
+    "status, commands",
+    [(1, ["hotcue_9_goto", "hotcue_9_cueloop"]), (2, ["hotcue_9_goto"])],
+)
+def test_jump_to_loop_while_paused(status, commands):
+    connection = slot_recorder(9, 4, status=status)
+    assert Deck(connection, 1).jump_to_loop(1) is True
+    assert fired(connection) == commands
+
+
+@pytest.mark.parametrize("slot_type", [0, 1, 5, None])
+def test_jump_to_loop_needs_a_loop(slot_type):
+    connection = slot_recorder(9, slot_type)
+    assert Deck(connection, 1).jump_to_loop(1) is False
+    assert connection.sent == []
+
+
+@pytest.mark.parametrize(
+    "looping, expected", [(True, True), (False, False), (None, False)]
+)
+def test_exit_loop(looping, expected):
+    connection = Recorder()
+    connection.state[Deck._readings.is_looping, 1] = looping
+    deck = Deck(connection, 1)
+    assert deck.is_looping is looping
+    assert deck.exit_loop() is expected
+    assert fired(connection) == (["reloop_toggle"] if expected else [])
+
+
 # -- beats ------------------------------------------------------------------------
 
 

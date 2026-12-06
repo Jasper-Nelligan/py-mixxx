@@ -116,7 +116,7 @@ def feedback_table():
             "channel": channel,
             "number": reading.number,
         }
-        if reading.kind == "switch":
+        if reading.kind in ("switch", "small_integer"):
             _claim(notes, channel, reading.number, reading.label)
         else:
             row["lsb"] = reading.lsb

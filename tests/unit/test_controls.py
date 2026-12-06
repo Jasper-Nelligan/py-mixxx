@@ -84,3 +84,16 @@ def test_only_track_length_readings_take_mid(kind):
 def test_only_range_readings_take_limits(kind):
     with pytest.raises(ValueError, match="only kind 'range'"):
         Reading("r", kind, cc=1, lsb=2, minimum=0, maximum=1)
+
+
+@pytest.mark.parametrize("kind", ["switch", "small_integer"])
+@pytest.mark.parametrize(
+    "numbers", [{}, {"note": 1, "cc": 2}, {"note": 1, "lsb": 2}, {"note": 1, "mid": 2}]
+)
+def test_note_readings_need_a_note_only(kind, numbers):
+    with pytest.raises(ValueError, match="needs note only"):
+        Reading("r", kind, **numbers)
+
+
+def test_small_integer_reading_uses_its_note():
+    assert Reading("r", "small_integer", note=5).number == 5

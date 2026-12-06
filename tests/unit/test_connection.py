@@ -264,6 +264,24 @@ def test_cue_needs_all_its_bits(deck, note, cc):
     assert deck.cue is None
 
 
+@pytest.mark.parametrize("velocity, expected", [(1, 0), (2, 1), (5, 4), (127, 126)])
+def test_small_integer(connection, note, velocity, expected):
+    reading = Deck._readings.hotcue_1_type
+    note(reading.number, velocity)
+    assert connection.state[reading, 1] == expected
+
+
+def test_hotcue_position(deck, note, cc):
+    note(Deck._readings.is_loaded.number, 127)
+    note(Deck._readings.hotcue_1_type.number, 2)  # type 1, a hotcue
+    position = Deck._readings.hotcue_1_position
+    units = 12346
+    cc(position.number, units >> 14)
+    cc(position.mid, (units >> 7) & 0x7F)
+    cc(position.lsb, units & 0x7F)
+    assert deck.hotcue_position(1) == pytest.approx(123.45)
+
+
 def test_position_and_remaining(deck, value, length):
     length(1005)
     value(POSITION, MAX_INTEGER)

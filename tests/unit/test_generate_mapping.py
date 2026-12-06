@@ -206,6 +206,24 @@ def test_middle_cc_collision(use_groups):
         generate_mapping.feedback_table()
 
 
+def test_small_integer_reading_has_its_note(use_groups):
+    use_groups(group(reading=Reading("reading", "small_integer", note=5)))
+    (row,) = generate_mapping.feedback_table()
+    assert (row["kind"], row["number"]) == ("small_integer", 5)
+    assert "lsb" not in row
+
+
+def test_small_integer_and_switch_collide(use_groups):
+    use_groups(
+        group(
+            a=Reading("a", "switch", note=5),
+            b=Reading("b", "small_integer", note=5),
+        )
+    )
+    with pytest.raises(ValueError, match="also used by"):
+        generate_mapping.feedback_table()
+
+
 def test_real_controls_do_not_collide():
     generate_mapping.command_tables()
     generate_mapping.feedback_table()

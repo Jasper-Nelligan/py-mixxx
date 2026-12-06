@@ -59,6 +59,12 @@ PyMixxx.send = function (signal, value) {
         midi.sendShortMsg(__NOTE_ON__ | signal.channel, signal.number, value > 0 ? 127 : 1);
         return;
     }
+    if (signal.kind === "small_integer") {
+        // velocity 0 can read as note off, so values are sent 1 higher
+        var small = Math.min(Math.max(Math.round(value), 0), 126);
+        midi.sendShortMsg(__NOTE_ON__ | signal.channel, signal.number, small + 1);
+        return;
+    }
     if (signal.kind === "track_length" || signal.kind === "track_time") {
         var units;
         if (signal.kind === "track_length") {

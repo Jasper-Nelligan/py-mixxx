@@ -36,25 +36,25 @@ def _find_port(names, wanted):
 
 
 def _build_reading_lookups():
-    switches = {}  # (channel, note) -> (reading, deck)
+    by_note = {}  # (channel, note) -> (reading, deck)
     # (channel, low-bits CC) -> (reading, deck, the higher-bits CCs, highest first)
     values = {}
     for group in ALL_GROUPS:
         for reading in group._controls(Reading):
             for deck, _ in group._instances():
                 channel = feedback_channel(deck)
-                if reading.kind == "switch":
-                    switches[channel, reading.number] = (reading, deck)
+                if reading.kind in ("switch", "small_integer"):
+                    by_note[channel, reading.number] = (reading, deck)
                     continue
                 higher = (reading.number,)
                 if reading.mid is not None:
                     higher += (reading.mid,)
                 values[channel, reading.lsb] = (reading, deck, higher)
-    return switches, values
+    return by_note, values
 
 
-_SWITCH_BY_NOTE, _VALUE_BY_LSB_CC = _build_reading_lookups()
-_FEEDBACK_CHANNELS = {channel for channel, _ in (*_SWITCH_BY_NOTE, *_VALUE_BY_LSB_CC)}
+_READING_BY_NOTE, _VALUE_BY_LSB_CC = _build_reading_lookups()
+_FEEDBACK_CHANNELS = {channel for channel, _ in (*_READING_BY_NOTE, *_VALUE_BY_LSB_CC)}
 _FEEDBACK_CHANNELS.add(FEEDBACK_CHANNEL)  # for RESENT_NOTE and LOADING_NOTE
 
 
@@ -138,12 +138,18 @@ class Connection:
                     self._resent = True
                 if (channel, message.note) == (FEEDBACK_CHANNEL, LOADING_NOTE):
                     self._loading = True
-                key = _SWITCH_BY_NOTE.get((channel, message.note))
+                key = _READING_BY_NOTE.get((channel, message.note))
                 if key is not None:
-                    self.state[key] = message.velocity >= 64
+                    self.state[key] = self._note_value(key[0], message.velocity)
             elif message.type == "control_change":
                 self._receive_cc(channel, message.control, message.value)
             self.changed.notify_all()
+
+    @staticmethod
+    def _note_value(reading, velocity):
+        if reading.kind == "small_integer":
+            return velocity - 1
+        return velocity >= 64
 
     def _receive_cc(self, channel, control, value):
         if (channel, control) not in _VALUE_BY_LSB_CC:

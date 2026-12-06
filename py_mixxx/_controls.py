@@ -196,6 +196,9 @@ class Reading(_Control):
 
     kind is one of:
       "switch"    on or off, sent as a note
+      "small_integer"
+                  0..126, sent as a note with velocity value + 1, so that
+                  velocity 0 (often treated as note off) is never sent
       "integer"   0..16383, sent as two CCs: cc has the high 7 bits, lsb the low
       "fraction"  0.0..1.0, sent like "integer", and only when it changes
                   by at least 1/16383
@@ -226,9 +229,9 @@ class Reading(_Control):
         maximum=None,
     ):
         super().__init__(key)
-        if kind == "switch":
+        if kind in ("switch", "small_integer"):
             if note is None or cc is not None or mid is not None or lsb is not None:
-                raise ValueError(f"{key}: kind 'switch' needs note only")
+                raise ValueError(f"{key}: kind {kind!r} needs note only")
         elif kind in ("integer", "fraction", "range"):
             if note is not None or cc is None or mid is not None or lsb is None:
                 raise ValueError(f"{key}: kind {kind!r} needs cc and lsb only")
@@ -243,7 +246,7 @@ class Reading(_Control):
         elif minimum is not None or maximum is not None:
             raise ValueError(f"{key}: only kind 'range' takes minimum and maximum")
         self.kind = kind
-        self.number = note if kind == "switch" else cc
+        self.number = cc if note is None else note
         self.mid = mid
         self.lsb = lsb
         self.minimum = minimum
