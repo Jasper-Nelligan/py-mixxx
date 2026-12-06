@@ -206,6 +206,11 @@ class Reading(_Control):
                   from track_samples and track_samplerate. Sent in tenths of a
                   second as three CCs: cc has the high 7 bits, mid the middle,
                   lsb the low. Sent only when it changes.
+      "track_time"
+                  a position in the deck's track in seconds, worked out by the
+                  mapping from a control in samples and track_samplerate. Sent
+                  like "track_length", but in hundredths of a second plus 1, so
+                  that 0 means not set. Read as None when not set.
     """
 
     def __init__(
@@ -227,9 +232,9 @@ class Reading(_Control):
         elif kind in ("integer", "fraction", "range"):
             if note is not None or cc is None or mid is not None or lsb is None:
                 raise ValueError(f"{key}: kind {kind!r} needs cc and lsb only")
-        elif kind == "track_length":
+        elif kind in ("track_length", "track_time"):
             if note is not None or cc is None or mid is None or lsb is None:
-                raise ValueError(f"{key}: kind 'track_length' needs cc, mid and lsb")
+                raise ValueError(f"{key}: kind {kind!r} needs cc, mid and lsb")
         else:
             raise ValueError(f"{key}: unknown kind {kind!r}")
         if kind == "range":

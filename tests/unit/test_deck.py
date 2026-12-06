@@ -248,6 +248,58 @@ def test_seek_needs_a_track(length):
     assert connection.sent == []
 
 
+# -- cue --------------------------------------------------------------------------
+
+
+def loaded_recorder():
+    connection = Recorder()
+    connection.state[Deck._readings.is_loaded, 1] = True
+    return connection
+
+
+def test_set_cue():
+    connection = loaded_recorder()
+    Deck(connection, 1).set_cue()
+    note = Deck._commands.cue_set.number
+    assert connection.sent == [
+        ("note_on", {"channel": 1, "note": note, "velocity": 127})
+    ]
+
+
+@pytest.mark.parametrize("loaded", [None, False])
+def test_set_cue_needs_a_track(loaded):
+    connection = Recorder()
+    if loaded is not None:
+        connection.state[Deck._readings.is_loaded, 1] = loaded
+    with pytest.raises(RuntimeError, match="no track"):
+        Deck(connection, 1).set_cue()
+    assert connection.sent == []
+
+
+@pytest.mark.parametrize(
+    "play, command",
+    [(None, "cue_goto"), (True, "cue_gotoandplay"), (False, "cue_gotoandstop")],
+)
+def test_jump_to_cue(play, command):
+    connection = Recorder()
+    Deck(connection, 1).jump_to_cue(play)
+    note = getattr(Deck._commands, command).number
+    assert connection.sent == [
+        ("note_on", {"channel": 1, "note": note, "velocity": 127})
+    ]
+
+
+@pytest.mark.parametrize(
+    "loaded, cue, expected",
+    [(True, 12.5, 12.5), (True, None, None), (False, 12.5, None)],
+)
+def test_cue(loaded, cue, expected):
+    connection = Recorder()
+    connection.state[Deck._readings.is_loaded, 1] = loaded
+    connection.state[Deck._readings.cue, 1] = cue
+    assert Deck(connection, 1).cue == expected
+
+
 # -- beats ------------------------------------------------------------------------
 
 

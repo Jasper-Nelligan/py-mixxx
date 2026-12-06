@@ -188,15 +188,11 @@ def test_range_reading_has_its_limits(use_groups):
     assert (row["kind"], row["minimum"], row["maximum"]) == ("range", -1, 1)
 
 
-def test_track_length_reading_has_its_middle_cc(use_groups):
-    use_groups(group(reading=Reading("reading", "track_length", cc=1, mid=2, lsb=3)))
+@pytest.mark.parametrize("kind", ["track_length", "track_time"])
+def test_three_cc_readings_have_their_middle_cc(use_groups, kind):
+    use_groups(group(reading=Reading("reading", kind, cc=1, mid=2, lsb=3)))
     (row,) = generate_mapping.feedback_table()
-    assert (row["kind"], row["number"], row["mid"], row["lsb"]) == (
-        "track_length",
-        1,
-        2,
-        3,
-    )
+    assert (row["kind"], row["number"], row["mid"], row["lsb"]) == (kind, 1, 2, 3)
 
 
 def test_middle_cc_collision(use_groups):

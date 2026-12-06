@@ -22,6 +22,7 @@ from py_mixxx._protocol import (
 DURATION = Deck._readings.duration
 LENGTH = Deck._readings.length
 POSITION = Deck._readings.position
+CUE = Deck._readings.cue
 
 
 class FakeMidi:
@@ -227,6 +228,40 @@ def test_length_needs_all_its_bits(deck, cc):
     cc(LENGTH.number, 1)
     cc(LENGTH.lsb, 2)
     assert deck.length is None
+
+
+@pytest.fixture
+def cue(note, cc):
+    """Loads deck 1 and reports its cue as three CCs, in hundredths of a second
+    plus 1.
+    """
+
+    def send(units):
+        note(Deck._readings.is_loaded.number, 127)
+        cc(CUE.number, units >> 14)
+        cc(CUE.mid, (units >> 7) & 0x7F)
+        cc(CUE.lsb, units & 0x7F)
+
+    return send
+
+
+@pytest.mark.parametrize("units, seconds", [(1, 0.0), (12346, 123.45)])
+def test_cue(deck, cue, units, seconds):
+    cue(units)
+    assert deck.cue == pytest.approx(seconds)
+
+
+def test_zero_cue_means_not_set(deck, cue):
+    cue(12346)
+    cue(0)
+    assert deck.cue is None
+
+
+def test_cue_needs_all_its_bits(deck, note, cc):
+    note(Deck._readings.is_loaded.number, 127)
+    cc(CUE.number, 1)
+    cc(CUE.lsb, 2)
+    assert deck.cue is None
 
 
 def test_position_and_remaining(deck, value, length):

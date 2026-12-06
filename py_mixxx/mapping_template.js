@@ -29,8 +29,9 @@ PyMixxx.steadySince = null;
 PyMixxx.lastTick = null;
 PyMixxx.resendPending = false;
 
-// Tenths of a second fit in 21 bits, which is about 58 hours.
-PyMixxx.MAX_TENTHS = 2097151;
+// The largest value sent in three CCs. As tenths of a second that is about 58 hours,
+// and as hundredths about 5.8 hours.
+PyMixxx.MAX_21_BITS = 2097151;
 
 // In seconds; 0 when no track is loaded. track_samples counts both stereo channels.
 PyMixxx.trackLength = function (group) {
@@ -39,8 +40,17 @@ PyMixxx.trackLength = function (group) {
     return engine.getValue(group, "track_samples") / 2 / rate;
 };
 
+// In seconds; -1 when the control is not set (below 0) or no track is loaded.
+PyMixxx.trackTime = function (signal) {
+    var rate = engine.getValue(signal.group, "track_samplerate");
+    var samples = engine.getValue(signal.group, signal.key);
+    if (!(rate > 0) || samples < 0) { return -1; }
+    return samples / 2 / rate;
+};
+
 PyMixxx.valueOf = function (signal) {
     if (signal.kind === "track_length") { return PyMixxx.trackLength(signal.group); }
+    if (signal.kind === "track_time") { return PyMixxx.trackTime(signal); }
     return engine.getValue(signal.group, signal.key);
 };
 
@@ -49,14 +59,21 @@ PyMixxx.send = function (signal, value) {
         midi.sendShortMsg(__NOTE_ON__ | signal.channel, signal.number, value > 0 ? 127 : 1);
         return;
     }
-    if (signal.kind === "track_length") {
-        var tenths = Math.min(Math.max(Math.round(value * 10), 0), PyMixxx.MAX_TENTHS);
-        if (tenths === signal.last) { return; }
-        signal.last = tenths;
+    if (signal.kind === "track_length" || signal.kind === "track_time") {
+        var units;
+        if (signal.kind === "track_length") {
+            units = Math.round(value * 10);
+        } else {
+            // 0 means not set, so a cue at the very start is sent as 1.
+            units = value < 0 ? 0 : Math.round(value * 100) + 1;
+        }
+        units = Math.min(Math.max(units, 0), PyMixxx.MAX_21_BITS);
+        if (units === signal.last) { return; }
+        signal.last = units;
         // Python reads the value when the low bits arrive, so they go last.
-        midi.sendShortMsg(__CONTROL_CHANGE__ | signal.channel, signal.number, (tenths >> 14) & 0x7F);
-        midi.sendShortMsg(__CONTROL_CHANGE__ | signal.channel, signal.mid, (tenths >> 7) & 0x7F);
-        midi.sendShortMsg(__CONTROL_CHANGE__ | signal.channel, signal.lsb, tenths & 0x7F);
+        midi.sendShortMsg(__CONTROL_CHANGE__ | signal.channel, signal.number, (units >> 14) & 0x7F);
+        midi.sendShortMsg(__CONTROL_CHANGE__ | signal.channel, signal.mid, (units >> 7) & 0x7F);
+        midi.sendShortMsg(__CONTROL_CHANGE__ | signal.channel, signal.lsb, units & 0x7F);
         return;
     }
     var scaled = value;
@@ -83,8 +100,8 @@ PyMixxx.init = function () {
         engine.setValue("[App]", "num_decks", __DECK_COUNT__);
     }
     PyMixxx.feedback.forEach(function (signal) {
-        if (signal.kind === "track_length") {
-            PyMixxx.connectTrackLength(signal);
+        if (signal.kind === "track_length" || signal.kind === "track_time") {
+            PyMixxx.connectSampleReading(signal);
             return;
         }
         var connection = engine.makeConnection(signal.group, signal.key,
@@ -101,10 +118,10 @@ PyMixxx.init = function () {
     PyMixxx.sendAll();
 };
 
-// The length depends on two controls, so either one changing resends it.
-PyMixxx.connectTrackLength = function (signal) {
+// These depend on two controls, so either one changing resends the value.
+PyMixxx.connectSampleReading = function (signal) {
     var update = function (_value) {
-        PyMixxx.send(signal, PyMixxx.trackLength(signal.group));
+        PyMixxx.send(signal, PyMixxx.valueOf(signal));
     };
     var made = 0;
     [signal.key, "track_samplerate"].forEach(function (key) {

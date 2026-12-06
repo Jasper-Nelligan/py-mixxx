@@ -110,3 +110,31 @@ def test_beats(deck):
     assert all(0.0 <= d <= 1.0 for d in distances)
     assert len(distances) > 1
     assert deck.beat_offset(deck) == 0.0
+
+
+def test_main_cue(mx, deck):
+    assert deck.cue is None
+    deck.seek(2)
+    wait_until(mx, lambda: deck.position == pytest.approx(2, abs=0.1), "deck 1 to seek")
+    deck.set_cue()
+    # Quantize may snap the cue to a beat, which are 0.5 s apart.
+    wait_until(mx, lambda: deck.cue is not None, "the cue to be set")
+    assert deck.cue == pytest.approx(2, abs=0.25)
+    cue = deck.cue
+
+    deck.seek(5)
+    wait_until(mx, lambda: deck.position > 4, "deck 1 to seek")
+    deck.jump_to_cue()
+    wait_until(mx, lambda: deck.position < 4, "deck 1 to jump to the cue")
+    time.sleep(SETTLE)
+    assert deck.position == pytest.approx(cue, abs=0.1)
+    assert deck.is_playing is False
+
+    deck.jump_to_cue(play=True)
+    wait_until(mx, lambda: deck.is_playing, "deck 1 to play from the cue")
+
+    deck.wait_position(cue + 1, timeout=10)
+    deck.jump_to_cue(play=False)
+    wait_until(mx, lambda: not deck.is_playing, "deck 1 to stop at the cue")
+    time.sleep(SETTLE)
+    assert deck.position == pytest.approx(cue, abs=0.1)
