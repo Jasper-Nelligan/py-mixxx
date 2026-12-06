@@ -95,3 +95,18 @@ def test_sync(mx, deck):
     wait_until(mx, lambda: not deck.is_synced, "deck 1 to turn sync off")
     time.sleep(SETTLE)
     assert other.is_synced is True
+
+
+def test_beats(deck):
+    deck.play()
+    deck.wait_beat(timeout=5)
+    # The test tracks are 120 BPM, so the flash lasts about 0.1 s.
+    assert deck.is_on_beat is True or deck.beat_distance < 0.2
+
+    distances = set()
+    for _ in range(10):
+        time.sleep(0.05)
+        distances.add(deck.beat_distance)
+    assert all(0.0 <= d <= 1.0 for d in distances)
+    assert len(distances) > 1
+    assert deck.beat_offset(deck) == 0.0

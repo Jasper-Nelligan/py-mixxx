@@ -247,3 +247,97 @@ def test_seek_needs_a_track(length):
     with pytest.raises(RuntimeError, match="no track"):
         Deck(connection, 1).seek(0)
     assert connection.sent == []
+
+
+# -- beats ------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("value", [None, True, False])
+def test_is_on_beat(value):
+    connection = Recorder()
+    if value is not None:
+        connection.state[Deck._readings.is_on_beat, 1] = value
+    assert Deck(connection, 1).is_on_beat is value
+
+
+def loaded_deck(connection, number, distance):
+    connection.state[Deck._readings.is_loaded, number] = True
+    connection.state[Deck._readings.beat_distance, number] = distance
+    return Deck(connection, number)
+
+
+@pytest.mark.parametrize(
+    "loaded, distance, expected",
+    [
+        (None, 0.5, None),
+        (False, 0.5, None),
+        (True, None, None),
+        (True, 0.25, 0.25),
+    ],
+)
+def test_beat_distance(loaded, distance, expected):
+    connection = Recorder()
+    if loaded is not None:
+        connection.state[Deck._readings.is_loaded, 1] = loaded
+    if distance is not None:
+        connection.state[Deck._readings.beat_distance, 1] = distance
+    assert Deck(connection, 1).beat_distance == expected
+
+
+@pytest.mark.parametrize(
+    "mine, theirs, offset",
+    [
+        (0.98, 0.02, -0.04),
+        (0.02, 0.98, 0.04),
+        (0.3, 0.1, 0.2),
+        (0.1, 0.3, -0.2),
+        (0.5, 0.5, 0.0),
+        (0.75, 0.25, -0.5),
+    ],
+)
+def test_beat_offset_wraps(mine, theirs, offset):
+    connection = Recorder()
+    deck, other = loaded_deck(connection, 1, mine), loaded_deck(connection, 2, theirs)
+    assert deck.beat_offset(other) == pytest.approx(offset)
+
+
+def test_beat_offset_needs_both_distances():
+    connection = Recorder()
+    deck = loaded_deck(connection, 1, 0.5)
+    assert deck.beat_offset(Deck(connection, 2)) is None
+    assert Deck(connection, 2).beat_offset(deck) is None
+
+
+class ScriptedBeats:
+    """Reports the next beat_active value each time the waiter checks."""
+
+    def __init__(self, values):
+        self.values = list(values)
+        self.state = {}
+
+    def wait(self, predicate, timeout, what):
+        while self.values:
+            self.state[Deck._readings.is_on_beat, 1] = self.values.pop(0)
+            if predicate():
+                return
+        raise TimeoutError(f"timed out waiting for {what}")
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        [False, True],
+        [None, True],
+        [True, True, False, True],  # a beat already under way
+    ],
+)
+def test_wait_beat_returns_at_the_next_beat(values):
+    connection = ScriptedBeats(values)
+    Deck(connection, 1).wait_beat(timeout=1)
+    assert connection.values == []
+
+
+@pytest.mark.parametrize("values", [[True, True], [False, False]])
+def test_wait_beat_times_out_without_a_new_beat(values):
+    with pytest.raises(TimeoutError, match="deck 1 to reach a beat"):
+        Deck(ScriptedBeats(values), 1).wait_beat(timeout=1)
