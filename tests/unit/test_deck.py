@@ -1,11 +1,10 @@
 import pytest
 
-from py_mixxx._commands import deck as deck_module
-from py_mixxx._commands.deck import Deck
+from py_mixxx._commands.deck import Deck, loading
 from py_mixxx._protocol import RANGE_LSB_OFFSET, RANGE_STEPS
 
 START = 100.0
-GAP = deck_module._DOUBLE_TAP_GAP
+GAP = loading._DOUBLE_TAP_GAP
 COMMANDS = {
     getattr(Deck._commands, name).number: name
     for name in ("play", "load", "eject", "sync")
@@ -71,7 +70,7 @@ class FakeMixxx:
 @pytest.fixture
 def mixxx(monkeypatch):
     clock = FakeClock()
-    monkeypatch.setattr(deck_module, "time", clock)
+    monkeypatch.setattr(loading, "time", clock)
     return FakeMixxx(clock)
 
 

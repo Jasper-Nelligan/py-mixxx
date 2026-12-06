@@ -1,6 +1,6 @@
 import time
 
-from .._controls import CommandSet, ControlGroup, FixedValue, Trigger
+from ..._controls import CommandSet, ControlGroup, FixedValue, Trigger
 
 _TRACKS_TABLE = 3
 
