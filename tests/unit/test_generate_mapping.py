@@ -8,6 +8,7 @@ import pytest
 from py_mixxx import _generate_mapping as generate_mapping
 from py_mixxx._commands import Deck
 from py_mixxx._controls import (
+    BeatLoop,
     Command,
     CommandSet,
     ControlGroup,
@@ -81,6 +82,7 @@ def test_js_tables(use_groups):
         group(
             switch=Switch("switch", note=1),
             fixed=FixedValue("fixed", -1, note=2),
+            beatloop=BeatLoop("beatloop", note=6),
             range=Range("range", -1, 1, cc=3),
             reading=Reading("reading", "fraction", cc=4, lsb=5),
         )
@@ -89,6 +91,7 @@ def test_js_tables(use_groups):
     assert js_table(text, "commands") == {
         "0:1": {"group": "[Example]", "key": "switch", "kind": "switch"},
         "0:2": {"group": "[Example]", "key": "fixed", "kind": "fixed", "value": -1},
+        "0:6": {"group": "[Example]", "key": "beatloop", "kind": "beatloop"},
     }
     assert js_table(text, "ranges") == {
         "0:3": {"group": "[Example]", "key": "range", "minimum": -1, "maximum": 1}

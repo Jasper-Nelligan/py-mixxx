@@ -138,3 +138,50 @@ def test_main_cue(mx, deck):
     wait_until(mx, lambda: not deck.is_playing, "deck 1 to stop at the cue")
     time.sleep(SETTLE)
     assert deck.position == pytest.approx(cue, abs=0.1)
+
+
+def test_beat_loop(mx, deck):
+    play(mx, 1)
+    deck.wait_position(1, timeout=10)
+    assert deck.start_loop(1) is True
+    wait_until(mx, lambda: deck.is_looping, "the loop to turn on")
+
+    # A 1-beat loop at 120 BPM lasts 0.5 s, so the deck stays within it.
+    start = deck.position
+    time.sleep(2)
+    assert deck.is_playing is True
+    assert deck.position == pytest.approx(start, abs=0.6)
+
+    # Starting another loop while one is on still leaves a loop on.
+    assert deck.start_loop(2) is True
+    time.sleep(SETTLE)
+    assert deck.is_looping is True
+
+    assert deck.exit_loop() is True
+    wait_until(mx, lambda: not deck.is_looping, "the loop to turn off")
+
+
+def test_beat_loop_leaves_a_saved_loop_alone(mx, deck):
+    assert deck.has_loop(1) is True
+    assert deck.loop_position(1) == pytest.approx(4.0)
+    play(mx, 1)
+    assert deck.jump_to_loop(1) is True
+    wait_until(mx, lambda: deck.is_looping, "the saved loop to turn on")
+    wait_until(
+        mx, lambda: deck._readings.hotcue_9_status == 2, "the saved loop to be active"
+    )
+
+    # The saved loop is 4 beats, 4.0-6.0 s. A 1-beat loop that resized it would
+    # keep the deck in 4.0-4.5 s; a new one keeps it near where it started.
+    deck.wait_position(5.2, timeout=5)
+    assert deck.start_loop(1) is True
+    wait_until(
+        mx, lambda: deck._readings.hotcue_9_status != 2, "the saved loop to turn off"
+    )
+    assert deck.is_looping is True
+    positions = set()
+    for _ in range(10):
+        time.sleep(0.1)
+        positions.add(deck.position)
+    assert min(positions) > 4.6
+    assert deck.loop_position(1) == pytest.approx(4.0)

@@ -8,7 +8,8 @@ var PyMixxx = {};
 PyMixxx.connections = [];
 PyMixxx.connected = [];  // the feedback signals that Mixxx has a control for
 
-// "channel:note" -> Mixxx control to switch, trigger or set to a fixed value
+// "channel:note" -> Mixxx control to switch, trigger, set to a fixed value or start
+// a beat loop with
 PyMixxx.commands = __COMMANDS__;
 
 // "channel:first CC" -> Mixxx control to set to a value in a range
@@ -190,6 +191,16 @@ PyMixxx.note = function (channel, control, value) {
     if (command.kind === "fixed") {
         engine.setValue(command.group, command.key, command.value);
     } else if (command.kind === "trigger") {
+        engine.setValue(command.group, command.key, 1);
+        engine.setValue(command.group, command.key, 0);
+    } else if (command.kind === "beatloop") {
+        // beatloop_X_activate resizes a loop that is on, saved loops included,
+        // so exit it first. Mixxx updates loop_enabled at once, so this runs in order.
+        if (engine.getValue(command.group, "loop_enabled") > 0) {
+            engine.setValue(command.group, "reloop_toggle", 1);
+            engine.setValue(command.group, "reloop_toggle", 0);
+        }
+        engine.setValue(command.group, "quantize", 1);
         engine.setValue(command.group, command.key, 1);
         engine.setValue(command.group, command.key, 0);
     } else {

@@ -430,6 +430,42 @@ def test_exit_loop(looping, expected):
     assert fired(connection) == (["reloop_toggle"] if expected else [])
 
 
+@pytest.mark.parametrize(
+    "beats, key",
+    [
+        (1 / 32, "beatloop_0.03125_activate"),
+        (0.5, "beatloop_0.5_activate"),
+        (1, "beatloop_1_activate"),
+        (4, "beatloop_4_activate"),
+        (512, "beatloop_512_activate"),
+    ],
+)
+def test_start_loop(beats, key):
+    connection = Recorder()
+    connection.state[Deck._readings.is_loaded, 1] = True
+    assert Deck(connection, 1).start_loop(beats) is True
+    (name,) = fired(connection)
+    command = getattr(Deck._commands, name)
+    assert (command.key, command.kind) == (key, "beatloop")
+
+
+@pytest.mark.parametrize("beats", [0, 3, 0.3, 1024, True, "4", None])
+def test_start_loop_lengths(beats):
+    connection = Recorder()
+    connection.state[Deck._readings.is_loaded, 1] = True
+    with pytest.raises(ValueError, match="beats must be"):
+        Deck(connection, 1).start_loop(beats)
+    assert connection.sent == []
+
+
+@pytest.mark.parametrize("loaded", [False, None])
+def test_start_loop_needs_a_track(loaded):
+    connection = Recorder()
+    connection.state[Deck._readings.is_loaded, 1] = loaded
+    assert Deck(connection, 1).start_loop(4) is False
+    assert connection.sent == []
+
+
 # -- beats ------------------------------------------------------------------------
 
 

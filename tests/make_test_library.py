@@ -27,6 +27,31 @@ TRACKS = {
 _RATE = 44100
 _BPM = 120
 
+# Title -> {saved loop number: (start in seconds, length in beats)}. Saved loop N is
+# in Mixxx's hotcue slot N + 8. Starts are on beats, which are 0.5 s apart.
+SAVED_LOOPS = {
+    "apple": {1: (4.0, 4)},
+}
+
+# Mixxx's cue type for a saved loop, and its default cue color.
+_LOOP_TYPE = 4
+_CUE_COLOR = 16744448
+
+
+def saved_loop_rows():
+    """(title, type, position, length, hotcue, color) rows for Mixxx's cues table.
+
+    Mixxx stores positions and lengths in stereo samples, so frames times 2, and
+    hotcue slots from 0.
+    """
+    beat_samples = 2 * _RATE * 60 / _BPM
+    return [
+        (title, _LOOP_TYPE, round(start * _RATE * 2), round(beats * beat_samples),
+         number + 7, _CUE_COLOR)
+        for title, loops in SAVED_LOOPS.items()
+        for number, (start, beats) in loops.items()
+    ]
+
 
 def file_names():
     """Title -> file name. Names are numbered, so they don't sort like the titles."""

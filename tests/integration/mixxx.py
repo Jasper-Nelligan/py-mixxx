@@ -17,7 +17,13 @@ from py_mixxx import _connection as connection, _generate_mapping as generate_ma
 from py_mixxx._connection import PORT_NAME, Connection, _find_port
 from py_mixxx._tracks import read_all_tracks
 
-from ..make_test_library import TRACKS, file_names, make_library
+from ..make_test_library import (
+    SAVED_LOOPS,
+    TRACKS,
+    file_names,
+    make_library,
+    saved_loop_rows,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 PROFILE = ROOT / "tests" / "mixxx_test_profile"
@@ -60,7 +66,7 @@ def start(log):
     _ensure_port(log)
     _close_leftover(log)
     if not _is_current():
-        _create(exe)
+        _create(exe, log)
     # Mixxx isn't running, so it will load this version.
     generate_mapping.generate(PROFILE / "controllers")
 
@@ -219,7 +225,12 @@ def _try_close(force):
 
 def _description():
     # Mixxx stores absolute paths, so moving the repository makes it out of date too.
-    return {"profile": str(PROFILE), "tracks": TRACKS, "settings": _SETTINGS}
+    return {
+        "profile": str(PROFILE),
+        "tracks": TRACKS,
+        "saved_loops": {title: list(loops) for title, loops in SAVED_LOOPS.items()},
+        "settings": _SETTINGS,
+    }
 
 
 def _is_current():
@@ -229,7 +240,7 @@ def _is_current():
         return False
 
 
-def _create(exe):
+def _create(exe, log):
     sound = PROFILE / "soundconfig.xml"
     saved_sound = sound.read_bytes() if sound.is_file() else None
     if PROFILE.exists():
@@ -241,6 +252,7 @@ def _create(exe):
     (PROFILE / "mixxx.cfg").write_text(_SETTINGS, encoding="utf-8")
     if saved_sound is not None:
         sound.write_bytes(saved_sound)
+    _add_saved_loops(exe, log)
     _MARKER.write_text(json.dumps(_description()), encoding="utf-8")
 
 
@@ -265,6 +277,33 @@ def _create_database(exe):
         process.wait()
     with closing(sqlite3.connect(_DATABASE)) as db, db:
         db.execute("INSERT INTO directories VALUES (?)", (MUSIC.as_posix(),))
+
+
+def _add_saved_loops(exe, log):
+    """Let Mixxx scan the test tracks, then add the saved loops to them.
+
+    Cues need the tracks' ids, so Mixxx must scan first. It is closed before the
+    database is changed.
+    """
+    log("Scanning the test tracks...")
+    generate_mapping.generate(PROFILE / "controllers")
+    process = _launch(exe)
+    try:
+        _wait_until(
+            _library_is_ready, 240, "scan the test tracks", process, _CHECK_FOR_DIALOG
+        )
+    finally:
+        stop(process, log)
+    with closing(sqlite3.connect(_DATABASE)) as db, db:
+        for title, *cue in saved_loop_rows():
+            (track_id,) = db.execute(
+                "SELECT id FROM library WHERE title = ?", (title,)
+            ).fetchone()
+            db.execute(
+                "INSERT INTO cues (track_id, type, position, length, hotcue, color) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (track_id, *cue),
+            )
 
 
 def _schema_version():

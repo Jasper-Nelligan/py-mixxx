@@ -162,6 +162,19 @@ class Trigger(Command):
         super().__init__(key, note)
 
 
+class BeatLoop(Command):
+    """Starts a beat loop; sent as a note.
+
+    The mapping exits any loop that is on, turns quantize on, then triggers key.
+    """
+
+    kind = "beatloop"
+    _sender = _TriggerSender
+
+    def __init__(self, key, *, note):
+        super().__init__(key, note)
+
+
 class FixedValue(Command):
     """Always set to the same value; sent as a note."""
 

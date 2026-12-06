@@ -1,4 +1,4 @@
-from ..._controls import Reading, Trigger
+from ..._controls import BeatLoop, Reading, Trigger
 from .hotcues import (
     SLOTS_PER_KIND,
     STATUS_ACTIVE,
@@ -21,6 +21,15 @@ for _slot in _LOOP_SLOTS:
         _key = f"hotcue_{_slot}_{_action}"
         COMMANDS[_key] = Trigger(_key, note=_first_note + _slot - _LOOP_SLOTS[0])
 
+# Mixxx's beatloop_X_activate sizes, in beats: 1/32 up to 512.
+BEAT_LOOP_SIZES = tuple(2.0**n for n in range(-5, 10))
+_BEAT_LOOP_NAMES = {}
+for _i, _size in enumerate(BEAT_LOOP_SIZES):
+    # Command names are attribute names, so they can't hold a dot.
+    _name = "beatloop_" + f"{_size:g}".replace(".", "_")
+    _BEAT_LOOP_NAMES[_size] = _name
+    COMMANDS[_name] = BeatLoop(f"beatloop_{_size:g}_activate", note=0x48 + _i)
+
 READINGS = dict(
     is_looping=Reading("loop_enabled", "switch", note=0x25),
     **slot_readings(_LOOP_SLOTS),
@@ -33,12 +42,52 @@ def _slot(number):
 
 
 class Loops(_Slots):
-    """Deck methods for the saved loops in Mixxx's hotcue slots 9-16.
+    """Deck methods for loops: beat loops and saved loops.
 
-    Saved loops must be set in Mixxx beforehand. py-mixxx never sets, edits or
-    deletes them, and can't change their length or position. Loop number N is
-    Mixxx's hotcue slot N + 8.
+    A beat loop is set at the deck's current position with start_loop.
+
+    Saved loops are in Mixxx's hotcue slots 9-16 and must be set in Mixxx
+    beforehand. py-mixxx never sets, edits or deletes them, and can't change
+    their length or position. Loop number N is Mixxx's hotcue slot N + 8.
     """
+
+    def start_loop(self, beats):
+        """Set a loop of some beats from the nearest beat, and turn it on.
+
+        Any loop that is on is turned off first, so a saved loop is never
+        changed. The new loop turns on whether or not the deck is playing.
+        Its size and position can't be changed afterwards; call exit_loop to
+        stop it. Needs a track with a beatgrid, or Mixxx ignores it. Loops
+        shorter than one beat snap to the nearest fraction of a beat.
+
+        Leaves Mixxx's quantize on for the deck, which also snaps cues to
+        beats. Doesn't wait for Mixxx to confirm.
+
+        Args:
+            beats: The loop's length in beats: 1/32, 1/16, 1/8, 1/4, 1/2, 1,
+                2, 4, 8, 16, 32, 64, 128, 256 or 512.
+
+        Returns:
+            True if the command was sent. False if the deck is empty or it is
+            unknown whether it is loaded.
+
+        Raises:
+            ValueError: beats isn't one of the lengths above.
+        """
+        # bool is an int, but True as a length is surely a mistake.
+        if (
+            not isinstance(beats, (int, float))
+            or isinstance(beats, bool)
+            or beats not in _BEAT_LOOP_NAMES
+        ):
+            raise ValueError(
+                "beats must be 1/32, 1/16, 1/8, 1/4, 1/2 or a power of 2 "
+                f"up to 512, got {beats!r}"
+            )
+        if not self.is_loaded:
+            return False
+        getattr(self._commands, _BEAT_LOOP_NAMES[beats]).fire()
+        return True
 
     def jump_to_loop(self, number):
         """Go to a saved loop and turn it on.
