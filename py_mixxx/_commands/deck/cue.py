@@ -35,7 +35,9 @@ class Cue:
     def jump_to_cue(self, play=None):
         """Jump to the main cue point.
 
-        Does nothing if no main cue is set. Doesn't wait for Mixxx to confirm.
+        Does nothing if no main cue is set. With quantize on and the deck
+        playing, Mixxx keeps the position within the beat, so the jump may not
+        land exactly on the cue. Doesn't wait for Mixxx to confirm.
 
         Args:
             play: None to keep the deck playing or paused as it is, True to

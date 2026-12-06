@@ -6,7 +6,17 @@ the methods that use them. To add a feature, add a file and list it here.
 
 from ..._controls import CommandSet, ControlGroup, ReadingSet
 from .._features import combine
-from . import beats, crossfader, cue, hotcues, loading, loops, position, transport
+from . import (
+    beats,
+    crossfader,
+    cue,
+    hotcues,
+    loading,
+    loops,
+    position,
+    quantize,
+    transport,
+)
 from .beats import Beats
 from .crossfader import Crossfader
 from .cue import Cue
@@ -14,10 +24,21 @@ from .hotcues import Hotcues
 from .loading import Loading
 from .loops import Loops
 from .position import Position
+from .quantize import Quantize
 from .transport import Transport
 
 # Mixxx sends the readings in this order when the mapping starts.
-_FEATURES = (position, transport, loading, crossfader, beats, cue, hotcues, loops)
+_FEATURES = (
+    position,
+    transport,
+    loading,
+    crossfader,
+    beats,
+    cue,
+    hotcues,
+    loops,
+    quantize,
+)
 
 
 
@@ -29,6 +50,7 @@ class Deck(
     Cue,
     Hotcues,
     Loops,
+    Quantize,
     Crossfader,
     ControlGroup,
 ):

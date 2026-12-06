@@ -87,7 +87,9 @@ class Hotcues(_Slots):
     def jump_to_hotcue(self, number):
         """Jump to a hotcue, keeping the deck playing or paused as it is.
 
-        Doesn't wait for Mixxx to confirm.
+        With quantize on and the deck playing, Mixxx keeps the position within
+        the beat, so the jump may not land exactly on the hotcue. Doesn't wait
+        for Mixxx to confirm.
 
         Args:
             number: The hotcue, from 1 to 8.
@@ -104,7 +106,9 @@ class Hotcues(_Slots):
     def play_from_hotcue(self, number):
         """Jump to a hotcue and play from it.
 
-        Doesn't wait for Mixxx to confirm.
+        With quantize on and the deck playing, Mixxx keeps the position within
+        the beat, so the jump may not land exactly on the hotcue. Doesn't wait
+        for Mixxx to confirm.
 
         Args:
             number: The hotcue, from 1 to 8.

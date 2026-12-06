@@ -81,8 +81,8 @@ class Loops(_Slots):
         stop it. Needs a track with a beatgrid, or Mixxx ignores it. Loops
         shorter than one beat snap to the nearest fraction of a beat.
 
-        Leaves Mixxx's quantize on for the deck, which also snaps cues to
-        beats. Doesn't wait for Mixxx to confirm.
+        Leaves quantize on for the deck, which also snaps cues to beats; turn
+        it off with quantize(False). Doesn't wait for Mixxx to confirm.
 
         Args:
             beats: The loop's length in beats: 1/32, 1/16, 1/8, 1/4, 1/2, 1,
@@ -116,8 +116,9 @@ class Loops(_Slots):
         Needs a track with a beatgrid, or Mixxx ignores it.
 
         A roll turns Mixxx's slip mode on, and off again when it ends, even if
-        it was on before. Leaves Mixxx's quantize on for the deck, which also
-        snaps cues to beats. Doesn't wait for Mixxx to confirm.
+        it was on before. Leaves quantize on for the deck, which also snaps
+        cues to beats; turn it off with quantize(False). Doesn't wait for
+        Mixxx to confirm.
 
         Held rolls are let go when your script leaves its `with PyMixxx()`
         block, even if it exits with an error.
@@ -163,8 +164,10 @@ class Loops(_Slots):
         """Go to a saved loop and turn it on.
 
         Doesn't change whether the deck is playing. A paused deck stays paused
-        at the start of the loop, with the loop on and ready to play. Doesn't
-        wait for Mixxx to confirm.
+        at the start of the loop, with the loop on and ready to play.
+        With quantize on and the deck playing, Mixxx keeps the position within
+        the beat, so the jump may not land exactly on the loop's start.
+        Doesn't wait for Mixxx to confirm.
 
         Args:
             number: The loop, from 1 to 8.

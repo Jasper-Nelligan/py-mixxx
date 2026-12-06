@@ -18,7 +18,9 @@ class Position:
         """Jump to a position in the track.
 
         Seconds are in track time. The jump lands within about 1/16000 of
-        the track's length of the target. Doesn't wait for Mixxx to confirm.
+        the track's length of the target. With quantize on and the deck
+        playing, Mixxx keeps the position within the beat, so the jump may not
+        land exactly on the target. Doesn't wait for Mixxx to confirm.
 
         Args:
             seconds: Seconds from the start of the track, from 0 to its length.

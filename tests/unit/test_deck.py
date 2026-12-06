@@ -199,6 +199,29 @@ def test_orientation(value, side):
     assert Deck(connection, 2).orientation == side
 
 
+# -- quantize ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("args, velocity", [((), 127), ((True,), 127), ((False,), 1)])
+def test_quantize(args, velocity):
+    connection = Recorder()
+    Deck(connection, 2).quantize(*args)
+    (kind, fields), = connection.sent
+    command = {c.number: c for c in Deck._commands}[fields["note"]]
+    assert kind == "note_on"
+    assert fields["channel"] == 2
+    assert fields["velocity"] == velocity
+    assert (command.key, command.kind) == ("quantize", "switch")
+
+
+@pytest.mark.parametrize("value", [None, True, False])
+def test_is_quantized(value):
+    connection = Recorder()
+    if value is not None:
+        connection.state[Deck._readings.is_quantized, 1] = value
+    assert Deck(connection, 1).is_quantized is value
+
+
 # -- seeking ----------------------------------------------------------------------
 
 

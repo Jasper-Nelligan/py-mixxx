@@ -97,6 +97,21 @@ def test_sync(mx, deck):
     assert other.is_synced is True
 
 
+def test_quantize(mx, deck):
+    # The test profile keeps the last setting, so set it before reading it.
+    deck.quantize(False)
+    wait_until(mx, lambda: deck.is_quantized is False, "quantize to turn off")
+
+    deck.quantize()
+    wait_until(mx, lambda: deck.is_quantized, "quantize to turn on")
+
+    # start_loop turns it back on.
+    deck.quantize(False)
+    wait_until(mx, lambda: deck.is_quantized is False, "quantize to turn off")
+    assert deck.start_loop(4) is True
+    wait_until(mx, lambda: deck.is_quantized, "start_loop to turn quantize on")
+
+
 def test_beats(deck):
     deck.play()
     deck.wait_beat(timeout=5)
