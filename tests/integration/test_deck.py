@@ -47,6 +47,20 @@ def test_wait_remaining(deck):
     assert DURATION - 4 < deck.remaining <= DURATION - 2
 
 
+def test_length(deck):
+    assert deck.length == pytest.approx(DURATION, abs=0.1)
+
+
+def test_seek(mx, deck):
+    deck.seek(DURATION / 2)
+    wait_until(
+        mx,
+        lambda: deck.position == pytest.approx(DURATION / 2, abs=0.1),
+        "deck 1 to seek",
+    )
+    assert deck.remaining == pytest.approx(DURATION / 2, abs=0.1)
+
+
 @pytest.mark.parametrize("number", DECKS)
 def test_decks_are_independent(mx, number):
     mx.load_track(number, path_of(TITLE))

@@ -4,6 +4,7 @@ from .._controls import (
     CommandSet,
     ControlGroup,
     FixedValue,
+    Range,
     Reading,
     ReadingSet,
     Switch,
@@ -39,11 +40,13 @@ class Deck(ControlGroup):
         orientation_left=FixedValue("orientation", 0, note=12),
         orientation_center=FixedValue("orientation", 1, note=13),
         orientation_right=FixedValue("orientation", 2, note=14),
+        position=Range("playposition", 0.0, 1.0, cc=0),
     )
 
     # In this order when the mapping starts
     _readings = ReadingSet(
         duration=Reading("duration", "integer", cc=0x15, lsb=0x35),
+        length=Reading("track_samples", "track_length", cc=0x16, mid=0x36, lsb=0x56),
         is_playing=Reading("play", "switch", note=0x21),
         is_loaded=Reading("track_loaded", "switch", note=0x22),
         is_synced=Reading("sync_enabled", "switch", note=0x23),
@@ -93,6 +96,29 @@ class Deck(ControlGroup):
         if side not in _SIDES:
             raise ValueError(f"side must be 'left', 'center' or 'right', got {side!r}")
         getattr(self._commands, f"orientation_{side}").fire()
+
+    def seek(self, seconds):
+        """Jump to a position in the track.
+
+        Seconds are in track time. The jump lands within about 1/16000 of
+        the track's length of the target. Doesn't wait for Mixxx to confirm.
+
+        Args:
+            seconds: Seconds from the start of the track, from 0 to its length.
+
+        Raises:
+            RuntimeError: The deck is empty, or its length isn't known yet.
+            ValueError: seconds is below 0 or past the end of the track.
+        """
+        length = self.length
+        if length is None:
+            raise RuntimeError(f"deck {self._deck} has no track to seek in")
+        if not 0 <= seconds <= length:
+            raise ValueError(
+                f"seconds must be from 0 to {length}, the track's length, "
+                f"got {seconds!r}"
+            )
+        self._commands.position.set(min(seconds / length, 1.0))
 
     def load(self, timeout=10.0):
         """Load the track selected in Mixxx and return its length.
@@ -207,18 +233,46 @@ class Deck(ControlGroup):
         return self._readings.duration or None
 
     @property
+    def length(self):
+        """Length of the track in seconds, to a tenth of a second.
+
+        Worked out from the track's sample count and sample rate. Unlike
+        duration, it isn't rounded to whole seconds.
+
+        Returns:
+            The length as a float, or None if unknown or the deck is empty.
+        """
+        return self._readings.length or None
+
+    @property
     def position(self):
-        """Seconds from the start of the track. None if unknown."""
-        fraction, duration = self._readings.position, self.duration
-        if fraction is None or duration is None:
+        """Seconds from the start of the track.
+
+        These are track-time seconds, so they pass faster or slower than real
+        time when the playback rate is changed. Reads 0 in the silence before
+        the track starts. Mixxx updates it about 15 times a second while
+        playing.
+
+        Returns:
+            The position as a float, or None if unknown or the deck is empty.
+        """
+        fraction, length = self._readings.position, self.length
+        if fraction is None or length is None:
             return None
-        return fraction * duration
+        return fraction * length
 
     @property
     def remaining(self):
-        """Seconds until the end of the track. None if unknown."""
+        """Seconds until the end of the track.
+
+        These are track-time seconds, so at a changed playback rate the real
+        time left is different.
+
+        Returns:
+            The time left as a float, or None if unknown or the deck is empty.
+        """
         position = self.position
-        return None if position is None else self.duration - position
+        return None if position is None else self.length - position
 
     # -- waiting ----------------------------------------------------------
 

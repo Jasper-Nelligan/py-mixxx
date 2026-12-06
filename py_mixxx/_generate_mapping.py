@@ -122,6 +122,9 @@ def feedback_table():
             row["lsb"] = reading.lsb
             if reading.kind == "range":
                 row.update(minimum=reading.minimum, maximum=reading.maximum)
+            if reading.mid is not None:
+                row["mid"] = reading.mid
+                _claim(ccs, channel, reading.mid, reading.label)
             _claim(ccs, channel, reading.number, reading.label)
             _claim(ccs, channel, reading.lsb, reading.label)
         rows.append(row)

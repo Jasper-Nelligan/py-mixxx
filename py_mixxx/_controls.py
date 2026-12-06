@@ -201,18 +201,35 @@ class Reading(_Control):
                   by at least 1/16383
       "range"     minimum..maximum, sent like "integer" as a step out of
                   RANGE_STEPS, and only when the step changes
+      "track_length"
+                  the deck's track length in seconds, worked out by the mapping
+                  from track_samples and track_samplerate. Sent in tenths of a
+                  second as three CCs: cc has the high 7 bits, mid the middle,
+                  lsb the low. Sent only when it changes.
     """
 
     def __init__(
-        self, key, kind, *, note=None, cc=None, lsb=None, minimum=None, maximum=None
+        self,
+        key,
+        kind,
+        *,
+        note=None,
+        cc=None,
+        mid=None,
+        lsb=None,
+        minimum=None,
+        maximum=None,
     ):
         super().__init__(key)
         if kind == "switch":
-            if note is None or cc is not None or lsb is not None:
+            if note is None or cc is not None or mid is not None or lsb is not None:
                 raise ValueError(f"{key}: kind 'switch' needs note only")
         elif kind in ("integer", "fraction", "range"):
-            if note is not None or cc is None or lsb is None:
+            if note is not None or cc is None or mid is not None or lsb is None:
                 raise ValueError(f"{key}: kind {kind!r} needs cc and lsb only")
+        elif kind == "track_length":
+            if note is not None or cc is None or mid is None or lsb is None:
+                raise ValueError(f"{key}: kind 'track_length' needs cc, mid and lsb")
         else:
             raise ValueError(f"{key}: unknown kind {kind!r}")
         if kind == "range":
@@ -222,6 +239,7 @@ class Reading(_Control):
             raise ValueError(f"{key}: only kind 'range' takes minimum and maximum")
         self.kind = kind
         self.number = note if kind == "switch" else cc
+        self.mid = mid
         self.lsb = lsb
         self.minimum = minimum
         self.maximum = maximum

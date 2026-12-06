@@ -20,6 +20,7 @@ from py_mixxx._protocol import (
 )
 
 DURATION = Deck._readings.duration
+LENGTH = Deck._readings.length
 POSITION = Deck._readings.position
 
 
@@ -200,11 +201,39 @@ def test_high_bits_alone_change_nothing(deck, cc):
     assert deck.duration == 130
 
 
-def test_position_and_remaining(deck, value):
-    value(DURATION, 100)
+@pytest.fixture
+def length(cc):
+    """Reports deck 1's track length, in tenths of a second, as three CCs."""
+
+    def send(tenths):
+        cc(LENGTH.number, tenths >> 14)
+        cc(LENGTH.mid, (tenths >> 7) & 0x7F)
+        cc(LENGTH.lsb, tenths & 0x7F)
+
+    return send
+
+
+def test_length(deck, length):
+    length(1234567)
+    assert deck.length == pytest.approx(123456.7)
+
+
+def test_zero_length_means_empty(deck, length):
+    length(0)
+    assert deck.length is None
+
+
+def test_length_needs_all_its_bits(deck, cc):
+    cc(LENGTH.number, 1)
+    cc(LENGTH.lsb, 2)
+    assert deck.length is None
+
+
+def test_position_and_remaining(deck, value, length):
+    length(1005)
     value(POSITION, MAX_INTEGER)
-    assert deck.position == 100
-    assert deck.remaining == 0
+    assert deck.position == pytest.approx(100.5)
+    assert deck.remaining == pytest.approx(0)
 
 
 def test_zero_duration_means_empty(deck, value):

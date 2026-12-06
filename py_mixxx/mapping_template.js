@@ -29,9 +29,34 @@ PyMixxx.steadySince = null;
 PyMixxx.lastTick = null;
 PyMixxx.resendPending = false;
 
+// Tenths of a second fit in 21 bits, which is about 58 hours.
+PyMixxx.MAX_TENTHS = 2097151;
+
+// In seconds; 0 when no track is loaded. track_samples counts both stereo channels.
+PyMixxx.trackLength = function (group) {
+    var rate = engine.getValue(group, "track_samplerate");
+    if (!(rate > 0)) { return 0; }
+    return engine.getValue(group, "track_samples") / 2 / rate;
+};
+
+PyMixxx.valueOf = function (signal) {
+    if (signal.kind === "track_length") { return PyMixxx.trackLength(signal.group); }
+    return engine.getValue(signal.group, signal.key);
+};
+
 PyMixxx.send = function (signal, value) {
     if (signal.kind === "switch") {
         midi.sendShortMsg(__NOTE_ON__ | signal.channel, signal.number, value > 0 ? 127 : 1);
+        return;
+    }
+    if (signal.kind === "track_length") {
+        var tenths = Math.min(Math.max(Math.round(value * 10), 0), PyMixxx.MAX_TENTHS);
+        if (tenths === signal.last) { return; }
+        signal.last = tenths;
+        // Python reads the value when the low bits arrive, so they go last.
+        midi.sendShortMsg(__CONTROL_CHANGE__ | signal.channel, signal.number, (tenths >> 14) & 0x7F);
+        midi.sendShortMsg(__CONTROL_CHANGE__ | signal.channel, signal.mid, (tenths >> 7) & 0x7F);
+        midi.sendShortMsg(__CONTROL_CHANGE__ | signal.channel, signal.lsb, tenths & 0x7F);
         return;
     }
     var scaled = value;
@@ -58,6 +83,10 @@ PyMixxx.init = function () {
         engine.setValue("[App]", "num_decks", __DECK_COUNT__);
     }
     PyMixxx.feedback.forEach(function (signal) {
+        if (signal.kind === "track_length") {
+            PyMixxx.connectTrackLength(signal);
+            return;
+        }
         var connection = engine.makeConnection(signal.group, signal.key,
             function (value) { PyMixxx.send(signal, value); });
         if (!connection) { return; }  // no such control
@@ -70,6 +99,21 @@ PyMixxx.init = function () {
         PyMixxx.ticking = true;
     }
     PyMixxx.sendAll();
+};
+
+// The length depends on two controls, so either one changing resends it.
+PyMixxx.connectTrackLength = function (signal) {
+    var update = function (_value) {
+        PyMixxx.send(signal, PyMixxx.trackLength(signal.group));
+    };
+    var made = 0;
+    [signal.key, "track_samplerate"].forEach(function (key) {
+        var connection = engine.makeConnection(signal.group, key, update);
+        if (!connection) { return; }  // no such control
+        PyMixxx.connections.push(connection);
+        made += 1;
+    });
+    if (made === 2) { PyMixxx.connected.push(signal); }
 };
 
 PyMixxx.tick = function (_value) {
@@ -91,7 +135,7 @@ PyMixxx.isReady = function () {
 PyMixxx.sendAll = function () {
     PyMixxx.connected.forEach(function (signal) {
         signal.last = undefined;
-        PyMixxx.send(signal, engine.getValue(signal.group, signal.key));
+        PyMixxx.send(signal, PyMixxx.valueOf(signal));
     });
 };
 

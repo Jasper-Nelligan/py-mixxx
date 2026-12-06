@@ -65,6 +65,20 @@ def test_range_reading_needs_minimum_below_maximum(limits):
         Reading("r", "range", cc=1, lsb=2, **limits)
 
 
+@pytest.mark.parametrize(
+    "numbers", [{"cc": 1, "lsb": 3}, {"cc": 1, "mid": 2}, {"mid": 2, "lsb": 3}]
+)
+def test_track_length_reading_needs_three_ccs(numbers):
+    with pytest.raises(ValueError, match="needs cc, mid and lsb"):
+        Reading("r", "track_length", **numbers)
+
+
+@pytest.mark.parametrize("kind", ["integer", "fraction", "range"])
+def test_only_track_length_readings_take_mid(kind):
+    with pytest.raises(ValueError, match="needs cc and lsb only"):
+        Reading("r", kind, cc=1, mid=2, lsb=3, minimum=0, maximum=1)
+
+
 @pytest.mark.parametrize("kind", ["integer", "fraction"])
 def test_only_range_readings_take_limits(kind):
     with pytest.raises(ValueError, match="only kind 'range'"):

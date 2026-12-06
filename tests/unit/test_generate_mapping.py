@@ -188,6 +188,28 @@ def test_range_reading_has_its_limits(use_groups):
     assert (row["kind"], row["minimum"], row["maximum"]) == ("range", -1, 1)
 
 
+def test_track_length_reading_has_its_middle_cc(use_groups):
+    use_groups(group(reading=Reading("reading", "track_length", cc=1, mid=2, lsb=3)))
+    (row,) = generate_mapping.feedback_table()
+    assert (row["kind"], row["number"], row["mid"], row["lsb"]) == (
+        "track_length",
+        1,
+        2,
+        3,
+    )
+
+
+def test_middle_cc_collision(use_groups):
+    use_groups(
+        group(
+            a=Reading("a", "track_length", cc=1, mid=2, lsb=3),
+            b=Reading("b", "integer", cc=2, lsb=4),
+        )
+    )
+    with pytest.raises(ValueError, match="also used by"):
+        generate_mapping.feedback_table()
+
+
 def test_real_controls_do_not_collide():
     generate_mapping.command_tables()
     generate_mapping.feedback_table()

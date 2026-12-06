@@ -37,15 +37,19 @@ def _find_port(names, wanted):
 
 def _build_reading_lookups():
     switches = {}  # (channel, note) -> (reading, deck)
-    values = {}  # (channel, low-bits CC) -> (reading, deck, high-bits CC)
+    # (channel, low-bits CC) -> (reading, deck, the higher-bits CCs, highest first)
+    values = {}
     for group in ALL_GROUPS:
         for reading in group._controls(Reading):
             for deck, _ in group._instances():
                 channel = feedback_channel(deck)
                 if reading.kind == "switch":
                     switches[channel, reading.number] = (reading, deck)
-                else:
-                    values[channel, reading.lsb] = (reading, deck, reading.number)
+                    continue
+                higher = (reading.number,)
+                if reading.mid is not None:
+                    higher += (reading.mid,)
+                values[channel, reading.lsb] = (reading, deck, higher)
     return switches, values
 
 
@@ -145,12 +149,17 @@ class Connection:
         if (channel, control) not in _VALUE_BY_LSB_CC:
             self._msb[channel, control] = value  # high 7 bits: wait for the low ones
             return
-        reading, deck, msb_control = _VALUE_BY_LSB_CC[channel, control]
-        high = self._msb.get((channel, msb_control))
-        if high is None:
-            return
-        combined = (high << 7) | value
-        if reading.kind == "fraction":
+        reading, deck, higher_controls = _VALUE_BY_LSB_CC[channel, control]
+        combined = 0
+        for higher_control in higher_controls:
+            bits = self._msb.get((channel, higher_control))
+            if bits is None:
+                return
+            combined = (combined << 7) | bits
+        combined = (combined << 7) | value
+        if reading.kind == "track_length":
+            combined /= 10
+        elif reading.kind == "fraction":
             combined /= 16383
         elif reading.kind == "range":
             span = reading.maximum - reading.minimum

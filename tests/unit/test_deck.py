@@ -2,6 +2,7 @@ import pytest
 
 from py_mixxx._commands import deck as deck_module
 from py_mixxx._commands.deck import Deck
+from py_mixxx._protocol import RANGE_LSB_OFFSET, RANGE_STEPS
 
 START = 100.0
 GAP = deck_module._DOUBLE_TAP_GAP
@@ -36,6 +37,7 @@ class FakeMixxx:
         self.state[Deck._readings.is_loaded, 1] = loaded
         self.state[Deck._readings.is_playing, 1] = playing
         self.state[Deck._readings.duration, 1] = 100 if loaded else 0
+        self.state[Deck._readings.length, 1] = 100.0 if loaded else 0.0
         self.state[Deck._readings.position, 1] = position
 
     def send(self, kind, channel, note, velocity):
@@ -196,3 +198,52 @@ def test_orientation(value, side):
     if value is not None:
         connection.state[Deck._readings.orientation, 2] = value
     assert Deck(connection, 2).orientation == side
+
+
+# -- seeking ----------------------------------------------------------------------
+
+
+def test_seek_sends_the_fraction_of_the_track():
+    connection = Recorder()
+    connection.state[Deck._readings.length, 2] = 200.0
+    Deck(connection, 2).seek(50)
+    number = Deck._commands.position.number
+    step = RANGE_STEPS // 4
+    assert connection.sent == [
+        ("control_change", {"channel": 2, "control": number, "value": step >> 7}),
+        (
+            "control_change",
+            {
+                "channel": 2,
+                "control": number + RANGE_LSB_OFFSET,
+                "value": step & 0x7F,
+            },
+        ),
+    ]
+
+
+@pytest.mark.parametrize("seconds", [0, 200])
+def test_seek_reaches_both_ends(seconds):
+    connection = Recorder()
+    connection.state[Deck._readings.length, 1] = 200.0
+    Deck(connection, 1).seek(seconds)
+    assert len(connection.sent) == 2
+
+
+@pytest.mark.parametrize("seconds", [-0.1, 200.1])
+def test_seek_rejects_positions_outside_the_track(seconds):
+    connection = Recorder()
+    connection.state[Deck._readings.length, 1] = 200.0
+    with pytest.raises(ValueError, match="seconds must be from 0"):
+        Deck(connection, 1).seek(seconds)
+    assert connection.sent == []
+
+
+@pytest.mark.parametrize("length", [None, 0.0])
+def test_seek_needs_a_track(length):
+    connection = Recorder()
+    if length is not None:
+        connection.state[Deck._readings.length, 1] = length
+    with pytest.raises(RuntimeError, match="no track"):
+        Deck(connection, 1).seek(0)
+    assert connection.sent == []
