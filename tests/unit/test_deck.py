@@ -739,16 +739,12 @@ def test_key_buttons(method):
 
 
 @pytest.mark.parametrize("prop", ["key", "file_key"])
-@pytest.mark.parametrize(
-    "number, name",
-    [(None, None), (0, None), (1, "C"), (2, "Db"), (12, "B"), (13, "Cm"), (22, "Am"),
-     (24, "Bm")],
-)
-def test_key_readings(prop, number, name):
+@pytest.mark.parametrize("number", [None, 0, 1, 12, 13, 24])
+def test_key_readings(prop, number):
     connection = Recorder()
     if number is not None:
         connection.state[getattr(Deck._readings, prop), 1] = number
-    assert getattr(Deck(connection, 1), prop) == name
+    assert getattr(Deck(connection, 1), prop) == number
 
 
 # -- seeking ----------------------------------------------------------------------

@@ -11,17 +11,6 @@ READINGS = dict(
     file_key=Reading("file_key", "small_integer", note=0x59),
 )
 
-_MAJOR = ("C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B")
-_MINOR = ("Cm", "C#m", "Dm", "Ebm", "Em", "Fm", "F#m", "Gm", "G#m", "Am", "Bbm", "Bm")
-KEY_NAMES = _MAJOR + _MINOR  # key number N is KEY_NAMES[N - 1]
-
-
-def key_name(number):
-    """The name of one of Mixxx's key numbers, or None for 0 (unknown) or None."""
-    if number is None or not 1 <= number <= len(KEY_NAMES):
-        return None
-    return KEY_NAMES[number - 1]
-
 
 class Key:
     """Deck methods for the deck's musical key, and matching it to other decks."""
@@ -47,20 +36,23 @@ class Key:
     def key(self):
         """The key the deck plays in now, after any change to its pitch.
 
+        Mixxx's own key number, so you can turn it into whichever notation you
+        like (note names, Lancelot, Open Key and so on).
+
         Returns:
-            The key's name: "C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab",
-            "A", "Bb" or "B" for a major key, or the same followed by "m" for
-            a minor key, such as "Am" (with "C#m" and "G#m" for those two
-            minor keys). None if unknown, or if the track has no key.
+            An int: 0 if the track has no key, 1 to 12 for C, C#/Db, D, D#/Eb,
+            E, F, F#/Gb, G, G#/Ab, A, A#/Bb and B major, or 13 to 24 for the
+            same notes in minor (13 is C minor, 22 is A minor, 24 is B minor).
+            None if unknown.
         """
-        return key_name(self._readings.key)
+        return self._readings.key
 
     @property
     def file_key(self):
         """The track's original key, from Mixxx's analysis or the file's tags.
 
         Returns:
-            The key's name, written as for key. None if unknown, or if the
-            track has no key.
+            An int numbered as for key: 0 if the track has no key, 1 to 12 for
+            C to B major, 13 to 24 for C to B minor. None if unknown.
         """
-        return key_name(self._readings.file_key)
+        return self._readings.file_key
