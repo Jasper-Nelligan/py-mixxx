@@ -227,6 +227,29 @@ def test_is_quantized(value):
     assert Deck(connection, 1).is_quantized is value
 
 
+# -- key lock ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("args, velocity", [((), 127), ((True,), 127), ((False,), 1)])
+def test_key_lock(args, velocity):
+    connection = Recorder()
+    Deck(connection, 2).key_lock(*args)
+    (kind, fields), = connection.sent
+    command = NOTE_COMMANDS[fields["note"]]
+    assert kind == "note_on"
+    assert fields["channel"] == 2
+    assert fields["velocity"] == velocity
+    assert (command.key, command.kind) == ("keylock", "switch")
+
+
+@pytest.mark.parametrize("value", [None, True, False])
+def test_is_key_locked(value):
+    connection = Recorder()
+    if value is not None:
+        connection.state[Deck._readings.is_key_locked, 1] = value
+    assert Deck(connection, 1).is_key_locked is value
+
+
 # -- sync -------------------------------------------------------------------------
 
 

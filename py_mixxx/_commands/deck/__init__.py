@@ -11,6 +11,7 @@ from . import (
     crossfader,
     cue,
     hotcues,
+    keylock,
     loading,
     loops,
     position,
@@ -23,6 +24,7 @@ from .beats import Beats
 from .crossfader import Crossfader
 from .cue import Cue
 from .hotcues import Hotcues
+from .keylock import KeyLock
 from .loading import Loading
 from .loops import Loops
 from .position import Position
@@ -44,6 +46,7 @@ _FEATURES = (
     quantize,
     sync,
     tempo,
+    keylock,
 )
 
 
@@ -59,6 +62,7 @@ class Deck(
     Quantize,
     Sync,
     Tempo,
+    KeyLock,
     Crossfader,
     ControlGroup,
 ):

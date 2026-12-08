@@ -183,6 +183,15 @@ def test_quantize(mx, deck):
     wait_until(mx, lambda: deck.is_quantized, "start_loop to turn quantize on")
 
 
+def test_key_lock(mx, deck):
+    # The test profile keeps the last setting, so set it before reading it.
+    deck.key_lock(False)
+    wait_until(mx, lambda: deck.is_key_locked is False, "key lock to turn off")
+
+    deck.key_lock()
+    wait_until(mx, lambda: deck.is_key_locked, "key lock to turn on")
+
+
 def test_beats(deck):
     deck.play()
     deck.wait_beat(timeout=5)
