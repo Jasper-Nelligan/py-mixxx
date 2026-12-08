@@ -1,6 +1,12 @@
 """Define the control types that the classes in _commands/ are built from."""
 
-from ._protocol import DECKS, RANGE_LSB_OFFSET, RANGE_STEPS, command_channel
+from ._protocol import (
+    DECKS,
+    MAX_21_BITS,
+    RANGE_LSB_OFFSET,
+    RANGE_STEPS,
+    command_channel,
+)
 
 
 class ControlGroup:
@@ -142,6 +148,23 @@ class _RangeSender(_Sender):
         )
 
 
+class _HundredthsSender(_Sender):
+    def set(self, value):
+        units = round(value * 100)
+        if value < 0 or units > MAX_21_BITS:
+            raise ValueError(
+                f"{self._command.label} must be from 0 to {MAX_21_BITS / 100}, "
+                f"got {value!r}"
+            )
+        # The mapping sets the value when the low bits arrive, so they go last.
+        for control, bits in (
+            (self._number, units >> 14),
+            (self._command.mid, (units >> 7) & 0x7F),
+            (self._command.lsb, units & 0x7F),
+        ):
+            self._send("control_change", control=control, value=bits)
+
+
 class Switch(Command):
     """Set to 1 or 0; sent as a note."""
 
@@ -216,6 +239,22 @@ class Range(Command):
         self.maximum = maximum
 
 
+class Hundredths(Command):
+    """Set to a number of 0 or more, exact to 0.01.
+
+    Sent in hundredths as three CCs: cc has the high 7 bits, mid the middle,
+    lsb the low.
+    """
+
+    kind = "hundredths"
+    _sender = _HundredthsSender
+
+    def __init__(self, key, *, cc, mid, lsb):
+        super().__init__(key, cc)
+        self.mid = mid
+        self.lsb = lsb
+
+
 class Reading(_Control):
     """A control reported by Mixxx. Put it in a ControlGroup's _readings.
 
@@ -244,6 +283,8 @@ class Reading(_Control):
       "hundredths"
                   a number of 0 or more, sent in hundredths like "track_length",
                   so exact to 0.01. Sent only when it changes.
+      "ratio"     a number of 0 or more, sent like "hundredths" but in
+                  hundred-thousandths, so exact to 0.00001, up to about 20.97.
     """
 
     def __init__(
@@ -265,7 +306,7 @@ class Reading(_Control):
         elif kind in ("integer", "fraction", "range"):
             if note is not None or cc is None or mid is not None or lsb is None:
                 raise ValueError(f"{key}: kind {kind!r} needs cc and lsb only")
-        elif kind in ("track_length", "track_time", "hundredths"):
+        elif kind in ("track_length", "track_time", "hundredths", "ratio"):
             if note is not None or cc is None or mid is None or lsb is None:
                 raise ValueError(f"{key}: kind {kind!r} needs cc, mid and lsb")
         else:

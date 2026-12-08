@@ -274,6 +274,15 @@ def test_hundredths(deck, note, cc):
     assert deck.bpm == pytest.approx(128.55)
 
 
+def test_ratio(deck, cc):
+    speed = Deck._readings.speed
+    units = 108123
+    cc(speed.number, units >> 14)
+    cc(speed.mid, (units >> 7) & 0x7F)
+    cc(speed.lsb, units & 0x7F)
+    assert deck.speed == pytest.approx(1.08123)
+
+
 @pytest.mark.parametrize("velocity, expected", [(1, 0), (2, 1), (5, 4), (127, 126)])
 def test_small_integer(connection, note, velocity, expected):
     reading = Deck._readings.hotcue_1_type

@@ -34,3 +34,6 @@ RANGE_LSB_OFFSET = 64  # the low-bits CC is this far above the high-bits CC
 # 16380 divides evenly by 2, 3, 4, 5 and 10, so values such as the middle of a
 # range arrive exactly.
 RANGE_STEPS = 16380
+
+# The largest number sent as three CCs of 7 bits each.
+MAX_21_BITS = 2097151

@@ -13,6 +13,7 @@ from py_mixxx._controls import (
     CommandSet,
     ControlGroup,
     FixedValue,
+    Hundredths,
     LoopRoll,
     Range,
     Reading,
@@ -59,6 +60,31 @@ def test_command_collision(use_groups):
         generate_mapping.command_tables()
 
 
+@pytest.mark.parametrize("cc", [1, 65])  # a Range's high and low bits
+def test_number_collides_with_a_range(use_groups, cc):
+    use_groups(
+        group(
+            a=Range("a", 0, 1, cc=1),
+            b=Hundredths("b", cc=cc, mid=100, lsb=101),
+        )
+    )
+    with pytest.raises(ValueError, match="also used by"):
+        generate_mapping.command_tables()
+
+
+@pytest.mark.parametrize("numbers", [(3, 4, 5), (4, 3, 5), (4, 5, 3)])
+def test_number_collides_with_another_number(use_groups, numbers):
+    cc, mid, lsb = numbers
+    use_groups(
+        group(
+            a=Hundredths("a", cc=1, mid=2, lsb=3),
+            b=Hundredths("b", cc=cc, mid=mid, lsb=lsb),
+        )
+    )
+    with pytest.raises(ValueError, match="also used by"):
+        generate_mapping.command_tables()
+
+
 def test_reading_collision(use_groups):
     use_groups(
         group(
@@ -86,6 +112,7 @@ def test_js_tables(use_groups):
             beatloop=BeatLoop("beatloop", note=6),
             roll=LoopRoll("roll", note=7),
             range=Range("range", -1, 1, cc=3),
+            number=Hundredths("number", cc=8, mid=9, lsb=10),
             reading=Reading("reading", "fraction", cc=4, lsb=5),
         )
     )
@@ -98,6 +125,9 @@ def test_js_tables(use_groups):
     }
     assert js_table(text, "ranges") == {
         "0:3": {"group": "[Example]", "key": "range", "minimum": -1, "maximum": 1}
+    }
+    assert js_table(text, "numbers") == {
+        "0:10": {"group": "[Example]", "key": "number", "cc": 8, "mid": 9}
     }
     assert js_table(text, "feedback") == [
         {
@@ -131,11 +161,17 @@ def test_xml_binds_every_command():
         )
         for control in root.iter("control")
     ]
-    notes, ranges = generate_mapping.command_tables()
+    notes, ranges, numbers = generate_mapping.command_tables()
+    assert numbers  # the real controls include some
     expected = [("PyMixxx.resend", 0x90, 0)]
     expected += [("PyMixxx.note", 0x90 | channel, n) for channel, n in notes]
     for channel, n in ranges:
         expected += [("PyMixxx.cc", 0xB0 | channel, cc) for cc in (n, n + 64)]
+    for (channel, lsb), number in numbers.items():
+        expected += [
+            ("PyMixxx.cc", 0xB0 | channel, cc)
+            for cc in (number["cc"], number["mid"], lsb)
+        ]
     assert sorted(actual) == sorted(expected)
 
 
@@ -194,7 +230,9 @@ def test_range_reading_has_its_limits(use_groups):
     assert (row["kind"], row["minimum"], row["maximum"]) == ("range", -1, 1)
 
 
-@pytest.mark.parametrize("kind", ["track_length", "track_time", "hundredths"])
+@pytest.mark.parametrize(
+    "kind", ["track_length", "track_time", "hundredths", "ratio"]
+)
 def test_three_cc_readings_have_their_middle_cc(use_groups, kind):
     use_groups(group(reading=Reading("reading", kind, cc=1, mid=2, lsb=3)))
     (row,) = generate_mapping.feedback_table()

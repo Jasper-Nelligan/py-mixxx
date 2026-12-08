@@ -1,6 +1,7 @@
 import pytest
 
 from py_mixxx._commands.deck import Deck, loading
+from py_mixxx._controls import Hundredths, Range
 from py_mixxx._protocol import RANGE_LSB_OFFSET, RANGE_STEPS
 
 START = 100.0
@@ -8,6 +9,10 @@ GAP = loading._DOUBLE_TAP_GAP
 COMMANDS = {
     getattr(Deck._commands, name).number: name
     for name in ("play", "load", "eject", "sync_lock")
+}
+# CC commands are left out, as their numbers can match notes.
+NOTE_COMMANDS = {
+    c.number: c for c in Deck._commands if not isinstance(c, (Range, Hundredths))
 }
 
 
@@ -175,7 +180,7 @@ def test_set_orientation(side, value):
     connection = Recorder()
     Deck(connection, 3).set_orientation(side)
     (kind, fields), = connection.sent
-    command = {c.number: c for c in Deck._commands}[fields["note"]]
+    command = NOTE_COMMANDS[fields["note"]]
     assert kind == "note_on"
     assert fields["channel"] == 3
     assert (command.key, command.value) == ("orientation", value)
@@ -207,7 +212,7 @@ def test_quantize(args, velocity):
     connection = Recorder()
     Deck(connection, 2).quantize(*args)
     (kind, fields), = connection.sent
-    command = {c.number: c for c in Deck._commands}[fields["note"]]
+    command = NOTE_COMMANDS[fields["note"]]
     assert kind == "note_on"
     assert fields["channel"] == 2
     assert fields["velocity"] == velocity
@@ -229,7 +234,7 @@ def sent_command(connection):
     (kind, fields), = connection.sent
     assert kind == "note_on"
     assert fields["channel"] == 2
-    command = {c.number: c for c in Deck._commands}[fields["note"]]
+    command = NOTE_COMMANDS[fields["note"]]
     return command, fields["velocity"]
 
 
@@ -260,6 +265,91 @@ def test_sync_states(prop, value):
     assert getattr(Deck(connection, 1), prop) is value
 
 
+# -- tempo ------------------------------------------------------------------------
+
+
+def sent_ccs(connection):
+    assert all(kind == "control_change" for kind, _ in connection.sent)
+    assert all(fields["channel"] == 2 for _, fields in connection.sent)
+    return [(fields["control"], fields["value"]) for _, fields in connection.sent]
+
+
+def hundredths_ccs(command, units):
+    return [
+        (command.number, units >> 14),
+        (command.mid, (units >> 7) & 0x7F),
+        (command.lsb, units & 0x7F),
+    ]
+
+
+def deck_with_bpm(connection, file_bpm=120.0):
+    connection.state[Deck._readings.is_loaded, 2] = True
+    connection.state[Deck._readings.file_bpm, 2] = file_bpm
+    return Deck(connection, 2)
+
+
+@pytest.mark.parametrize(
+    "position, step", [(-1.0, 0), (0, RANGE_STEPS // 2), (1.0, RANGE_STEPS)]
+)
+def test_set_tempo_slider(position, step):
+    connection = Recorder()
+    Deck(connection, 2).set_tempo_slider(position)
+    number = Deck._commands.tempo_slider.number
+    assert sent_ccs(connection) == [
+        (number, step >> 7),
+        (number + RANGE_LSB_OFFSET, step & 0x7F),
+    ]
+
+
+@pytest.mark.parametrize("position", [-1.01, 1.01])
+def test_set_tempo_slider_rejects_positions_past_the_ends(position):
+    connection = Recorder()
+    with pytest.raises(ValueError, match="must be from -1.0 to 1.0"):
+        Deck(connection, 2).set_tempo_slider(position)
+    assert connection.sent == []
+
+
+@pytest.mark.parametrize("fraction, units", [(0.01, 1), (0.08, 8), (4.0, 400)])
+def test_set_tempo_range(fraction, units):
+    connection = Recorder()
+    Deck(connection, 2).set_tempo_range(fraction)
+    assert sent_ccs(connection) == hundredths_ccs(Deck._commands.tempo_range, units)
+
+
+@pytest.mark.parametrize("fraction", [0, 0.009, 4.01])
+def test_set_tempo_range_rejects_fractions_mixxx_does_not_allow(fraction):
+    connection = Recorder()
+    with pytest.raises(ValueError, match="fraction must be from 0.01 to 4.0"):
+        Deck(connection, 2).set_tempo_range(fraction)
+    assert connection.sent == []
+
+
+@pytest.mark.parametrize("bpm, units", [(128.55, 12855), (300, 30000)])
+def test_set_bpm(bpm, units):
+    connection = Recorder()
+    deck_with_bpm(connection).set_bpm(bpm)
+    assert sent_ccs(connection) == hundredths_ccs(Deck._commands.bpm, units)
+
+
+@pytest.mark.parametrize("bpm", [0, -120])
+def test_set_bpm_rejects_bpms_of_0_and_below(bpm):
+    connection = Recorder()
+    with pytest.raises(ValueError, match="bpm must be above 0"):
+        deck_with_bpm(connection).set_bpm(bpm)
+    assert connection.sent == []
+
+
+@pytest.mark.parametrize("loaded, file_bpm", [(False, 120.0), (True, 0.0)])
+def test_set_bpm_needs_a_track_with_a_bpm(loaded, file_bpm):
+    connection = Recorder()
+    connection.state[Deck._readings.is_loaded, 2] = loaded
+    connection.state[Deck._readings.file_bpm, 2] = file_bpm
+    with pytest.raises(RuntimeError, match="no track with a BPM"):
+        Deck(connection, 2).set_bpm(120)
+    assert connection.sent == []
+
+
+@pytest.mark.parametrize("prop", ["bpm", "file_bpm"])
 @pytest.mark.parametrize(
     "loaded, bpm, expected",
     [
@@ -270,13 +360,29 @@ def test_sync_states(prop, value):
         (True, 127.55, 127.55),
     ],
 )
-def test_bpm(loaded, bpm, expected):
+def test_bpms(prop, loaded, bpm, expected):
     connection = Recorder()
     if loaded is not None:
         connection.state[Deck._readings.is_loaded, 1] = loaded
     if bpm is not None:
-        connection.state[Deck._readings.bpm, 1] = bpm
-    assert Deck(connection, 1).bpm == expected
+        connection.state[getattr(Deck._readings, prop), 1] = bpm
+    assert getattr(Deck(connection, 1), prop) == expected
+
+
+@pytest.mark.parametrize(
+    "prop, value",
+    [
+        ("tempo_slider", -1.0),
+        ("tempo_slider", 0.0),
+        ("tempo_range", 0.08),
+        ("speed", 1.25),
+    ],
+)
+def test_tempo_readings(prop, value):
+    connection = Recorder()
+    assert getattr(Deck(connection, 1), prop) is None
+    connection.state[getattr(Deck._readings, prop), 1] = value
+    assert getattr(Deck(connection, 1), prop) == value
 
 
 # -- seeking ----------------------------------------------------------------------

@@ -5,7 +5,7 @@ import pytest
 from py_mixxx._protocol import DECKS
 
 from ..make_test_library import TRACKS
-from .helpers import SETTLE, path_of, play, wait_until
+from .helpers import DEFAULT_TEMPO_RANGE, SETTLE, path_of, play, wait_until
 
 TITLE = "apple"
 DURATION = TRACKS[TITLE]
@@ -127,6 +127,45 @@ def test_sync_leader(mx, deck):
 
     deck.sync_leader(False)
     wait_until(mx, lambda: deck.is_sync_leader is False, "deck 1 to stop leading")
+
+
+def test_file_bpm(mx, deck):
+    wait_until(mx, lambda: deck.file_bpm is not None, "deck 1 to report its BPM")
+    assert deck.file_bpm == pytest.approx(120, abs=0.01)
+
+
+def test_tempo_slider(mx, deck):
+    wait_until(mx, lambda: deck.speed == 1.0, "deck 1 to play at its own speed")
+    assert deck.tempo_range == pytest.approx(DEFAULT_TEMPO_RANGE)
+
+    deck.set_tempo_slider(1)
+    wait_until(mx, lambda: deck.tempo_slider == 1.0, "the tempo slider to move")
+    # Which end speeds up is a Mixxx setting, so either is fine.
+    change = DEFAULT_TEMPO_RANGE
+    wait_until(
+        mx,
+        lambda: deck.speed == pytest.approx(1 + change, abs=1e-4)
+        or deck.speed == pytest.approx(1 - change, abs=1e-4),
+        "the speed to change by the tempo range",
+    )
+    assert deck.bpm == pytest.approx(120 * deck.speed, abs=0.01)
+
+
+def test_tempo_range(mx, deck):
+    deck.set_tempo_range(0.5)
+    wait_until(mx, lambda: deck.tempo_range == 0.5, "the tempo range to change")
+
+
+def test_set_bpm_past_the_tempo_range(mx, deck):
+    wait_until(mx, lambda: deck.file_bpm is not None, "deck 1 to report its BPM")
+    deck.set_bpm(150)  # 25% faster, past the 8% range
+    wait_until(mx, lambda: deck.bpm == 150, "deck 1 to play at 150 BPM")
+    assert deck.speed == pytest.approx(1.25, abs=1e-4)
+    assert deck.tempo_slider in (-1.0, 1.0)
+
+    deck.set_tempo_slider(0)
+    wait_until(mx, lambda: deck.speed == 1.0, "the speed to come back")
+    assert deck.bpm == pytest.approx(120, abs=0.01)
 
 
 def test_quantize(mx, deck):

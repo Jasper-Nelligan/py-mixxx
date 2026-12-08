@@ -1,12 +1,23 @@
 import pytest
 
-from py_mixxx._controls import CommandSet, ControlGroup, Reading, ReadingSet, Switch
+from py_mixxx._controls import (
+    CommandSet,
+    ControlGroup,
+    Hundredths,
+    Reading,
+    ReadingSet,
+    Switch,
+)
+from py_mixxx._protocol import MAX_21_BITS
 
 
 class Example(ControlGroup):
     _name = "[Example]"
 
-    _commands = CommandSet(switch=Switch("switch", note=1))
+    _commands = CommandSet(
+        switch=Switch("switch", note=1),
+        number=Hundredths("number", cc=2, mid=3, lsb=4),
+    )
     _readings = ReadingSet(reading=Reading("reading", "switch", note=6))
 
 
@@ -46,6 +57,35 @@ def test_switch(example, connection):
     assert connection.sent == [note_message(1, v) for v in (127, 1, 127, 1)]
 
 
+def cc_message(number, value):
+    return "control_change", {"channel": 0, "control": number, "value": value}
+
+
+def test_hundredths_sends_high_bits_first(example, connection):
+    example._commands.number.set(128.55)
+    units = 12855
+    assert connection.sent == [
+        cc_message(2, units >> 14),
+        cc_message(3, (units >> 7) & 0x7F),
+        cc_message(4, units & 0x7F),
+    ]
+
+
+@pytest.mark.parametrize("value", [0, MAX_21_BITS / 100])
+def test_hundredths_reaches_both_ends(example, connection, value):
+    example._commands.number.set(value)
+    assert [fields["value"] for _, fields in connection.sent] == (
+        [0, 0, 0] if value == 0 else [0x7F, 0x7F, 0x7F]
+    )
+
+
+@pytest.mark.parametrize("value", [-0.01, MAX_21_BITS / 100 + 0.01])
+def test_hundredths_rejects_values_it_cannot_send(example, connection, value):
+    with pytest.raises(ValueError, match="Example.number must be from 0"):
+        example._commands.number.set(value)
+    assert connection.sent == []
+
+
 def test_each_deck_has_its_own_channel(connection):
     PerDeck(connection, 3)._commands.switch.on()
     assert connection.sent == [note_message(1, 127, channel=3)]
@@ -65,7 +105,9 @@ def test_range_reading_needs_minimum_below_maximum(limits):
         Reading("r", "range", cc=1, lsb=2, **limits)
 
 
-@pytest.mark.parametrize("kind", ["track_length", "track_time", "hundredths"])
+@pytest.mark.parametrize(
+    "kind", ["track_length", "track_time", "hundredths", "ratio"]
+)
 @pytest.mark.parametrize(
     "numbers", [{"cc": 1, "lsb": 3}, {"cc": 1, "mid": 2}, {"mid": 2, "lsb": 3}]
 )

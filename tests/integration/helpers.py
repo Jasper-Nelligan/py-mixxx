@@ -10,6 +10,8 @@ SETTLE = 0.5
 # would otherwise change them for the tests after it, and for later runs.
 DEFAULT_SIDES = {1: "left", 2: "right", 3: "left", 4: "right"}
 DEFAULT_CROSSFADER = 0.0
+# RateRangePercent in the test profile's mixxx.cfg
+DEFAULT_TEMPO_RANGE = 0.08
 
 
 def path_of(title):

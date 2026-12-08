@@ -10,7 +10,7 @@ from xml.sax.saxutils import escape
 
 from ._commands import ALL_GROUPS
 from ._console import yellowText
-from ._controls import Command, Range, Reading, FixedValue
+from ._controls import Command, FixedValue, Hundredths, Range, Reading
 from ._protocol import (
     COMMAND_CHANNEL,
     DECKS,
@@ -81,8 +81,11 @@ def _instances(control_type):
 
 
 def command_tables():
-    """Keyed by (channel, number); for ranges that is the high-bits CC."""
-    used_notes, used_ccs, notes, ranges = {}, {}, {}, {}
+    """Notes, ranges and numbers, keyed by (channel, number).
+
+    For ranges the number is the high-bits CC; for numbers, the low-bits CC.
+    """
+    used_notes, used_ccs, notes, ranges, numbers = {}, {}, {}, {}, {}
     _claim(used_notes, COMMAND_CHANNEL, RESEND_NOTE, "RESEND_NOTE")
     for command, deck, group in _instances(Command):
         channel, number = command_channel(deck), command.number
@@ -92,15 +95,21 @@ def command_tables():
             _claim(
                 used_ccs, channel, number, command.label, highest=RANGE_LSB_OFFSET - 1
             )
+            _claim(used_ccs, channel, number + RANGE_LSB_OFFSET, command.label)
             control.update(minimum=command.minimum, maximum=command.maximum)
             ranges[channel, number] = control
+        elif isinstance(command, Hundredths):
+            for cc in (number, command.mid, command.lsb):
+                _claim(used_ccs, channel, cc, command.label)
+            control.update(cc=number, mid=command.mid)
+            numbers[channel, command.lsb] = control
         else:
             _claim(used_notes, channel, number, command.label)
             control["kind"] = command.kind
             if isinstance(command, FixedValue):
                 control["value"] = command.value
             notes[channel, number] = control
-    return dict(sorted(notes.items())), dict(sorted(ranges.items()))
+    return tuple(dict(sorted(table.items())) for table in (notes, ranges, numbers))
 
 
 def feedback_table():
@@ -147,12 +156,13 @@ def _js_object(table):
 
 
 def build_js():
-    notes, ranges = command_tables()
+    notes, ranges, numbers = command_tables()
     feedback = [json.dumps(row) for row in feedback_table()]
     text = JS_TEMPLATE.read_text(encoding="utf-8")
     for placeholder, value in (
         ("__COMMANDS__", _js_object(notes)),
         ("__RANGES__", _js_object(ranges)),
+        ("__NUMBERS__", _js_object(numbers)),
         ("__FEEDBACK__", _js_block("[", feedback, "]")),
         ("__LSB_OFFSET__", str(RANGE_LSB_OFFSET)),
         ("__STEPS__", str(RANGE_STEPS)),
@@ -178,7 +188,7 @@ def _xml_control(handler, message_type, channel, number, control, note=""):
 
 
 def build_xml():
-    notes, ranges = command_tables()
+    notes, ranges, numbers = command_tables()
     resend = {"group": "py-mixxx", "key": "resend all state"}
     controls = [_xml_control("resend", NOTE_ON, COMMAND_CHANNEL, RESEND_NOTE, resend)]
     controls += [
@@ -190,6 +200,15 @@ def build_xml():
         controls += [
             _xml_control("cc", CONTROL_CHANGE, channel, number, control, ", high bits"),
             _xml_control("cc", CONTROL_CHANGE, channel, low, control, ", low bits"),
+        ]
+    for (channel, lsb), control in numbers.items():
+        controls += [
+            _xml_control("cc", CONTROL_CHANGE, channel, number, control, note)
+            for number, note in (
+                (control["cc"], ", high bits"),
+                (control["mid"], ", middle bits"),
+                (lsb, ", low bits"),
+            )
         ]
     return XML_TEMPLATE.replace("__CONTROLS__", "\n".join(controls))
 

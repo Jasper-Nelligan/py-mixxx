@@ -17,6 +17,12 @@ PyMixxx.heldRolls = {};
 
 // "channel:first CC" -> Mixxx control to set to a value in a range
 PyMixxx.ranges = __RANGES__;
+
+// "channel:low-bits CC" -> Mixxx control to set to a number sent in hundredths,
+// with its high-bits and middle-bits CCs
+PyMixxx.numbers = __NUMBERS__;
+
+// "channel:CC" -> the higher bits last sent there, waiting for the low bits
 PyMixxx.highBits = {};
 
 // Mixxx controls to report to Python
@@ -70,12 +76,14 @@ PyMixxx.send = function (signal, value) {
         return;
     }
     if (signal.kind === "track_length" || signal.kind === "track_time"
-            || signal.kind === "hundredths") {
+            || signal.kind === "hundredths" || signal.kind === "ratio") {
         var units;
         if (signal.kind === "track_length") {
             units = Math.round(value * 10);
         } else if (signal.kind === "hundredths") {
             units = Math.round(value * 100);
+        } else if (signal.kind === "ratio") {
+            units = Math.round(value * 100000);
         } else {
             // 0 means not set, so a cue at the very start is sent as 1.
             units = value < 0 ? 0 : Math.round(value * 100) + 1;
@@ -238,15 +246,24 @@ PyMixxx.roll = function (command, press) {
 
 PyMixxx.cc = function (channel, control, value) {
     var key = channel + ":" + control;
-    if (PyMixxx.ranges[key]) {
-        PyMixxx.highBits[key] = value;  // wait for the low 7 bits
+    var number = PyMixxx.numbers[key];
+    if (number) {
+        var top = PyMixxx.highBits[channel + ":" + number.cc];
+        var middle = PyMixxx.highBits[channel + ":" + number.mid];
+        if (top === undefined || middle === undefined) { return; }
+        var units = (top << 14) | (middle << 7) | value;
+        engine.setValue(number.group, number.key, units / 100);
         return;
     }
     var first = channel + ":" + (control - __LSB_OFFSET__);
     var range = PyMixxx.ranges[first];
-    var high = PyMixxx.highBits[first];
-    if (!range || high === undefined) { return; }
-    var step = Math.min((high << 7) | value, __STEPS__);
-    engine.setValue(range.group, range.key,
-        range.minimum + (range.maximum - range.minimum) * step / __STEPS__);
+    if (range) {
+        var high = PyMixxx.highBits[first];
+        if (high === undefined) { return; }
+        var step = Math.min((high << 7) | value, __STEPS__);
+        engine.setValue(range.group, range.key,
+            range.minimum + (range.maximum - range.minimum) * step / __STEPS__);
+        return;
+    }
+    PyMixxx.highBits[key] = value;  // wait for the low 7 bits
 };

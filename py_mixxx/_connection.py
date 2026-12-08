@@ -169,6 +169,8 @@ class Connection:
             combined = None if combined == 0 else (combined - 1) / 100
         elif reading.kind == "hundredths":
             combined /= 100
+        elif reading.kind == "ratio":
+            combined /= 100000
         elif reading.kind == "fraction":
             combined /= 16383
         elif reading.kind == "range":

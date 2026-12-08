@@ -6,7 +6,7 @@ from py_mixxx import PyMixxx
 from py_mixxx._protocol import DECKS
 
 from . import mixxx
-from .helpers import DEFAULT_CROSSFADER, DEFAULT_SIDES
+from .helpers import DEFAULT_CROSSFADER, DEFAULT_SIDES, DEFAULT_TEMPO_RANGE
 
 
 def _reset_mixer(mx):
@@ -30,6 +30,8 @@ def _reset(profile):
             # these always, not only when a deck looks like it is synced or playing.
             deck.sync_lock(False)
             deck.pause()
+            deck.set_tempo_range(DEFAULT_TEMPO_RANGE)
+            deck.set_tempo_slider(0)
         time.sleep(0.3)
         for deck in decks:
             deck._empty()
