@@ -173,7 +173,7 @@ class Connection:
             combined /= 100000
         elif reading.kind == "fraction":
             combined /= 16383
-        elif reading.kind == "range":
+        elif reading.kind in ("range", "fader"):
             span = reading.maximum - reading.minimum
             step = min(combined, RANGE_STEPS)
             combined = reading.minimum + span * step / RANGE_STEPS

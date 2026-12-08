@@ -346,6 +346,14 @@ def test_range_above_the_last_step_is_the_maximum(connection, cc):
     assert Mixer(connection).crossfader == 1.0
 
 
+@pytest.mark.parametrize(
+    "step, expected", [(0, 0.0), (RANGE_STEPS // 2, 0.5), (RANGE_STEPS, 1.0)]
+)
+def test_fader(deck, value, step, expected):
+    value(Deck._readings.volume, step)
+    assert deck.volume == expected
+
+
 def test_orientation(deck, value):
     value(Deck._readings.orientation, 2)
     assert deck.orientation == "right"

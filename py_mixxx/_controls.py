@@ -239,6 +239,17 @@ class Range(Command):
         self.maximum = maximum
 
 
+class Fader(Range):
+    """Set to a fader position from 0.0 to 1.0, as drawn on screen.
+
+    Sent like a Range, but the mapping sets the control's position (its
+    parameter) rather than its value, which can follow a curve.
+    """
+
+    def __init__(self, key, *, cc):
+        super().__init__(key, 0.0, 1.0, cc=cc)
+
+
 class Hundredths(Command):
     """Set to a number of 0 or more, exact to 0.01.
 
@@ -270,6 +281,8 @@ class Reading(_Control):
                   by at least 1/16383
       "range"     minimum..maximum, sent like "integer" as a step out of
                   RANGE_STEPS, and only when the step changes
+      "fader"     a control's position from 0.0 to 1.0 as drawn on screen,
+                  rather than its value. Sent like "range" from 0.0 to 1.0.
       "track_length"
                   the deck's track length in seconds, worked out by the mapping
                   from track_samples and track_samplerate. Sent in tenths of a
@@ -303,7 +316,7 @@ class Reading(_Control):
         if kind in ("switch", "small_integer"):
             if note is None or cc is not None or mid is not None or lsb is not None:
                 raise ValueError(f"{key}: kind {kind!r} needs note only")
-        elif kind in ("integer", "fraction", "range"):
+        elif kind in ("integer", "fraction", "range", "fader"):
             if note is not None or cc is None or mid is not None or lsb is None:
                 raise ValueError(f"{key}: kind {kind!r} needs cc and lsb only")
         elif kind in ("track_length", "track_time", "hundredths", "ratio"):
@@ -316,6 +329,8 @@ class Reading(_Control):
                 raise ValueError(f"{key}: kind 'range' needs minimum < maximum")
         elif minimum is not None or maximum is not None:
             raise ValueError(f"{key}: only kind 'range' takes minimum and maximum")
+        elif kind == "fader":
+            minimum, maximum = 0.0, 1.0
         self.kind = kind
         self.number = cc if note is None else note
         self.mid = mid

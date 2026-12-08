@@ -15,7 +15,8 @@ PyMixxx.commands = __COMMANDS__;
 // group -> keys of the loop rolls held there
 PyMixxx.heldRolls = {};
 
-// "channel:first CC" -> Mixxx control to set to a value in a range
+// "channel:first CC" -> Mixxx control to set to a value in a range, or with
+// fader: true, to a position from 0 to 1 as drawn on screen
 PyMixxx.ranges = __RANGES__;
 
 // "channel:low-bits CC" -> Mixxx control to set to a number sent in hundredths,
@@ -61,6 +62,7 @@ PyMixxx.trackTime = function (signal) {
 PyMixxx.valueOf = function (signal) {
     if (signal.kind === "track_length") { return PyMixxx.trackLength(signal.group); }
     if (signal.kind === "track_time") { return PyMixxx.trackTime(signal); }
+    if (signal.kind === "fader") { return engine.getParameter(signal.group, signal.key); }
     return engine.getValue(signal.group, signal.key);
 };
 
@@ -101,12 +103,12 @@ PyMixxx.send = function (signal, value) {
     var top = 16383;
     if (signal.kind === "fraction") {
         scaled = value * 16383;
-    } else if (signal.kind === "range") {
+    } else if (signal.kind === "range" || signal.kind === "fader") {
         scaled = (value - signal.minimum) / (signal.maximum - signal.minimum) * __STEPS__;
         top = __STEPS__;
     }
     var v = Math.min(Math.max(Math.round(scaled), 0), top);
-    if (signal.kind === "fraction" || signal.kind === "range") {
+    if (signal.kind === "fraction" || signal.kind === "range" || signal.kind === "fader") {
         // skip changes too small to show up in 14 bits
         if (v === signal.last) { return; }
         signal.last = v;
@@ -125,8 +127,11 @@ PyMixxx.init = function () {
             PyMixxx.connectSampleReading(signal);
             return;
         }
+        // Mixxx passes the value, so a fader looks up its position instead.
         var connection = engine.makeConnection(signal.group, signal.key,
-            function (value) { PyMixxx.send(signal, value); });
+            function (value) {
+                PyMixxx.send(signal, signal.kind === "fader" ? PyMixxx.valueOf(signal) : value);
+            });
         if (!connection) { return; }  // no such control
         PyMixxx.connections.push(connection);
         PyMixxx.connected.push(signal);
@@ -261,6 +266,10 @@ PyMixxx.cc = function (channel, control, value) {
         var high = PyMixxx.highBits[first];
         if (high === undefined) { return; }
         var step = Math.min((high << 7) | value, __STEPS__);
+        if (range.fader) {
+            engine.setParameter(range.group, range.key, step / __STEPS__);
+            return;
+        }
         engine.setValue(range.group, range.key,
             range.minimum + (range.maximum - range.minimum) * step / __STEPS__);
         return;

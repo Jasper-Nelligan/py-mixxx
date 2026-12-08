@@ -192,6 +192,32 @@ def test_key_lock(mx, deck):
     wait_until(mx, lambda: deck.is_key_locked, "key lock to turn on")
 
 
+def test_volume(mx, deck):
+    try:
+        deck.set_volume(0.5)
+        wait_until(mx, lambda: deck.volume == 0.5, "the fader to move halfway")
+    finally:
+        deck.set_volume(1.0)
+    wait_until(mx, lambda: deck.volume == 1.0, "the fader to move to the top")
+
+
+def test_mute(mx, deck):
+    # The test profile may keep the last setting, so set it before reading it.
+    deck.mute(False)
+    wait_until(mx, lambda: deck.is_muted is False, "deck 1 to unmute")
+    try:
+        deck.mute()
+        wait_until(mx, lambda: deck.is_muted, "deck 1 to mute")
+    finally:
+        deck.mute(False)
+    wait_until(mx, lambda: deck.is_muted is False, "deck 1 to unmute")
+
+
+def test_level(mx, deck):
+    play(mx, 1)
+    wait_until(mx, lambda: deck.level > 0, "the level meter to move")
+
+
 def test_beats(deck):
     deck.play()
     deck.wait_beat(timeout=5)

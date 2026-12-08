@@ -10,7 +10,7 @@ from xml.sax.saxutils import escape
 
 from ._commands import ALL_GROUPS
 from ._console import yellowText
-from ._controls import Command, FixedValue, Hundredths, Range, Reading
+from ._controls import Command, Fader, FixedValue, Hundredths, Range, Reading
 from ._protocol import (
     COMMAND_CHANNEL,
     DECKS,
@@ -97,6 +97,8 @@ def command_tables():
             )
             _claim(used_ccs, channel, number + RANGE_LSB_OFFSET, command.label)
             control.update(minimum=command.minimum, maximum=command.maximum)
+            if isinstance(command, Fader):
+                control["fader"] = True
             ranges[channel, number] = control
         elif isinstance(command, Hundredths):
             for cc in (number, command.mid, command.lsb):
@@ -129,7 +131,7 @@ def feedback_table():
             _claim(notes, channel, reading.number, reading.label)
         else:
             row["lsb"] = reading.lsb
-            if reading.kind == "range":
+            if reading.kind in ("range", "fader"):
                 row.update(minimum=reading.minimum, maximum=reading.maximum)
             if reading.mid is not None:
                 row["mid"] = reading.mid

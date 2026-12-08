@@ -19,6 +19,7 @@ from . import (
     sync,
     tempo,
     transport,
+    volume,
 )
 from .beats import Beats
 from .crossfader import Crossfader
@@ -32,6 +33,7 @@ from .quantize import Quantize
 from .sync import Sync
 from .tempo import Tempo
 from .transport import Transport
+from .volume import Volume
 
 # Mixxx sends the readings in this order when the mapping starts.
 _FEATURES = (
@@ -47,8 +49,8 @@ _FEATURES = (
     sync,
     tempo,
     keylock,
+    volume,
 )
-
 
 
 class Deck(
@@ -64,6 +66,7 @@ class Deck(
     Tempo,
     KeyLock,
     Crossfader,
+    Volume,
     ControlGroup,
 ):
     """One of Mixxx's four decks.

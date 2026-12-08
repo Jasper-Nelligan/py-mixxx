@@ -408,6 +408,58 @@ def test_tempo_readings(prop, value):
     assert getattr(Deck(connection, 1), prop) == value
 
 
+# -- volume -----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "position, step", [(0.0, 0), (0.5, RANGE_STEPS // 2), (1.0, RANGE_STEPS)]
+)
+def test_set_volume(position, step):
+    connection = Recorder()
+    Deck(connection, 2).set_volume(position)
+    number = Deck._commands.volume.number
+    assert sent_ccs(connection) == [
+        (number, step >> 7),
+        (number + RANGE_LSB_OFFSET, step & 0x7F),
+    ]
+
+
+@pytest.mark.parametrize("position", [-0.1, 1.1])
+def test_set_volume_rejects_positions_past_the_ends(position):
+    connection = Recorder()
+    with pytest.raises(ValueError, match="must be from 0.0 to 1.0"):
+        Deck(connection, 2).set_volume(position)
+    assert connection.sent == []
+
+
+@pytest.mark.parametrize("args, velocity", [((), 127), ((True,), 127), ((False,), 1)])
+def test_mute(args, velocity):
+    connection = Recorder()
+    Deck(connection, 2).mute(*args)
+    (kind, fields), = connection.sent
+    command = NOTE_COMMANDS[fields["note"]]
+    assert kind == "note_on"
+    assert fields["channel"] == 2
+    assert fields["velocity"] == velocity
+    assert (command.key, command.kind) == ("mute", "switch")
+
+
+@pytest.mark.parametrize("value", [None, True, False])
+def test_is_muted(value):
+    connection = Recorder()
+    if value is not None:
+        connection.state[Deck._readings.is_muted, 1] = value
+    assert Deck(connection, 1).is_muted is value
+
+
+@pytest.mark.parametrize("prop, value", [("volume", 0.5), ("level", 0.25)])
+def test_volume_readings(prop, value):
+    connection = Recorder()
+    assert getattr(Deck(connection, 1), prop) is None
+    connection.state[getattr(Deck._readings, prop), 1] = value
+    assert getattr(Deck(connection, 1), prop) == value
+
+
 # -- seeking ----------------------------------------------------------------------
 
 

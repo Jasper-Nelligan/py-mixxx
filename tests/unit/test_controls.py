@@ -3,6 +3,7 @@ import pytest
 from py_mixxx._controls import (
     CommandSet,
     ControlGroup,
+    Fader,
     Hundredths,
     Reading,
     ReadingSet,
@@ -116,16 +117,23 @@ def test_track_length_and_time_readings_need_three_ccs(kind, numbers):
         Reading("r", kind, **numbers)
 
 
-@pytest.mark.parametrize("kind", ["integer", "fraction", "range"])
+@pytest.mark.parametrize("kind", ["integer", "fraction", "range", "fader"])
 def test_only_track_length_readings_take_mid(kind):
     with pytest.raises(ValueError, match="needs cc and lsb only"):
         Reading("r", kind, cc=1, mid=2, lsb=3, minimum=0, maximum=1)
 
 
-@pytest.mark.parametrize("kind", ["integer", "fraction"])
+@pytest.mark.parametrize("kind", ["integer", "fraction", "fader"])
 def test_only_range_readings_take_limits(kind):
     with pytest.raises(ValueError, match="only kind 'range'"):
         Reading("r", kind, cc=1, lsb=2, minimum=0, maximum=1)
+
+
+def test_faders_go_from_0_to_1():
+    reading = Reading("r", "fader", cc=1, lsb=2)
+    command = Fader("f", cc=1)
+    assert (reading.minimum, reading.maximum) == (0.0, 1.0)
+    assert (command.minimum, command.maximum) == (0.0, 1.0)
 
 
 @pytest.mark.parametrize("kind", ["switch", "small_integer"])

@@ -12,6 +12,7 @@ from py_mixxx._controls import (
     Command,
     CommandSet,
     ControlGroup,
+    Fader,
     FixedValue,
     Hundredths,
     LoopRoll,
@@ -228,6 +229,25 @@ def test_range_reading_has_its_limits(use_groups):
     )
     (row,) = generate_mapping.feedback_table()
     assert (row["kind"], row["minimum"], row["maximum"]) == ("range", -1, 1)
+
+
+def test_fader_reading_has_its_limits(use_groups):
+    use_groups(group(reading=Reading("reading", "fader", cc=1, lsb=2)))
+    (row,) = generate_mapping.feedback_table()
+    assert (row["kind"], row["minimum"], row["maximum"]) == ("fader", 0.0, 1.0)
+
+
+def test_only_faders_set_the_position(use_groups):
+    use_groups(group(range=Range("range", -1, 1, cc=1), fader=Fader("fader", cc=2)))
+    _, ranges, _ = generate_mapping.command_tables()
+    assert "fader" not in ranges[0, 1]
+    assert ranges[0, 2] == {
+        "group": "[Example]",
+        "key": "fader",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "fader": True,
+    }
 
 
 @pytest.mark.parametrize(
