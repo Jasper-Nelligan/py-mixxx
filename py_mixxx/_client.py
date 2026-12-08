@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 from . import _config as config, _generate_mapping as generate_mapping
-from ._commands import Deck, Library, Mixer, SearchBox, Sorting
+from ._commands import Deck, Library, Mixer, Recording, SearchBox, Sorting
 from ._connection import Connection
 from ._console import redText, yellowText
 from ._protocol import DECKS
@@ -90,6 +90,7 @@ class PyMixxx:
         }
         self._library = Library(self._connection)
         self._mixer = Mixer(self._connection)
+        self._recording = Recording(self._connection)
         self._track_loader = DeckTrackLoader(
             self._tracks,
             self._library,
@@ -204,6 +205,56 @@ class PyMixxx:
             True while the mix is clipping, False otherwise. None if unknown.
         """
         return self._mixer.is_main_clipping
+
+    def start_recording(self):
+        """Start recording the main mix to a file.
+
+        Does nothing if Mixxx is already recording. Set the file's folder and
+        format in Mixxx under Preferences -> Recording. Waits for Mixxx to
+        confirm that it is starting.
+
+        Exits the script with an error message if Mixxx doesn't start recording
+        within five seconds, for example because it can't write to the folder.
+        """
+        try:
+            self._recording.start_recording()
+        except TimeoutError as error:
+            sys.exit(redText(f"py-mixxx: {error}"))
+
+    def stop_recording(self):
+        """Stop recording the main mix, and finish the file.
+
+        Does nothing if Mixxx isn't recording. Waits for Mixxx to confirm that
+        it has stopped.
+
+        Exits the script with an error message if Mixxx doesn't stop recording
+        within five seconds.
+        """
+        try:
+            self._recording.stop_recording()
+        except TimeoutError as error:
+            sys.exit(redText(f"py-mixxx: {error}"))
+
+    @property
+    def recording_status(self):
+        """Whether Mixxx is recording the main mix.
+
+        Returns:
+            "off", "starting" (getting ready to record), or "recording". None if
+            unknown.
+        """
+        return self._recording.recording_status
+
+    @property
+    def is_recording(self):
+        """Whether Mixxx is recording or starting to record.
+
+        Returns:
+            True if recording_status is "starting" or "recording", False if it
+            is "off". None if unknown.
+        """
+        status = self._recording.recording_status
+        return None if status is None else status != "off"
 
     def load_track(self, deck, path):
         r"""Load a library track onto a deck, replacing its track.
