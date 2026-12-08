@@ -359,6 +359,11 @@ def test_gain_of_one_is_exact(deck, value):
     assert deck.gain == 1.0
 
 
+def test_pitch_adjust_of_zero_is_exact(deck, value):
+    value(Deck._readings.pitch_adjust, RANGE_STEPS // 2)
+    assert deck.pitch_adjust == 0.0
+
+
 def test_orientation(deck, value):
     value(Deck._readings.orientation, 2)
     assert deck.orientation == "right"

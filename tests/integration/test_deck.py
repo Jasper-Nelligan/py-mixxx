@@ -192,6 +192,15 @@ def test_key_lock(mx, deck):
     wait_until(mx, lambda: deck.is_key_locked, "key lock to turn on")
 
 
+def test_pitch_adjust(mx, deck):
+    try:
+        deck.set_pitch_adjust(1.5)
+        wait_until(mx, lambda: deck.pitch_adjust == 1.5, "the pitch to rise")
+    finally:
+        deck.set_pitch_adjust(0.0)
+    wait_until(mx, lambda: deck.pitch_adjust == 0.0, "the pitch to reset")
+
+
 def test_volume(mx, deck):
     try:
         deck.set_volume(0.5)
