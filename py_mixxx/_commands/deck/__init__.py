@@ -14,6 +14,7 @@ from . import (
     eq,
     gain,
     hotcues,
+    key,
     keylock,
     loading,
     loops,
@@ -31,6 +32,7 @@ from .effects import Effects
 from .eq import Eq
 from .gain import Gain
 from .hotcues import Hotcues
+from .key import Key
 from .keylock import KeyLock
 from .loading import Loading
 from .loops import Loops
@@ -59,6 +61,7 @@ _FEATURES = (
     gain,
     eq,
     effects,
+    key,
 )
 
 
@@ -79,6 +82,7 @@ class Deck(
     Gain,
     Eq,
     Effects,
+    Key,
     ControlGroup,
 ):
     """One of Mixxx's four decks.

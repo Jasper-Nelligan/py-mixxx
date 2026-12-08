@@ -696,6 +696,30 @@ def test_effect_readings(prop, value):
     assert getattr(Deck(connection, 1), prop) == value
 
 
+# -- key --------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("method", ["sync_key", "reset_key"])
+def test_key_buttons(method):
+    connection = Recorder()
+    getattr(Deck(connection, 2), method)()
+    command, velocity = sent_command(connection)
+    assert (command.key, command.kind, velocity) == (method, "trigger", 127)
+
+
+@pytest.mark.parametrize("prop", ["key", "file_key"])
+@pytest.mark.parametrize(
+    "number, name",
+    [(None, None), (0, None), (1, "C"), (2, "Db"), (12, "B"), (13, "Cm"), (22, "Am"),
+     (24, "Bm")],
+)
+def test_key_readings(prop, number, name):
+    connection = Recorder()
+    if number is not None:
+        connection.state[getattr(Deck._readings, prop), 1] = number
+    assert getattr(Deck(connection, 1), prop) == name
+
+
 # -- seeking ----------------------------------------------------------------------
 
 
