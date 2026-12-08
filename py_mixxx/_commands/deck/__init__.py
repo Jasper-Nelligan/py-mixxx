@@ -18,6 +18,7 @@ from . import (
     keylock,
     loading,
     loops,
+    pitch,
     position,
     quantize,
     sync,
@@ -36,6 +37,7 @@ from .key import Key
 from .keylock import KeyLock
 from .loading import Loading
 from .loops import Loops
+from .pitch import Pitch
 from .position import Position
 from .quantize import Quantize
 from .sync import Sync
@@ -57,6 +59,7 @@ _FEATURES = (
     sync,
     tempo,
     keylock,
+    pitch,
     volume,
     gain,
     eq,
@@ -77,6 +80,7 @@ class Deck(
     Sync,
     Tempo,
     KeyLock,
+    Pitch,
     Crossfader,
     Volume,
     Gain,

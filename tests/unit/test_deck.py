@@ -408,6 +408,37 @@ def test_tempo_readings(prop, value):
     assert getattr(Deck(connection, 1), prop) == value
 
 
+# -- pitch adjust -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "semitones, step", [(-3.0, 0), (0.0, RANGE_STEPS // 2), (3.0, RANGE_STEPS)]
+)
+def test_set_pitch_adjust(semitones, step):
+    connection = Recorder()
+    Deck(connection, 2).set_pitch_adjust(semitones)
+    number = Deck._commands.pitch_adjust.number
+    assert sent_ccs(connection) == [
+        (number, step >> 7),
+        (number + RANGE_LSB_OFFSET, step & 0x7F),
+    ]
+
+
+@pytest.mark.parametrize("semitones", [-3.1, 3.1])
+def test_set_pitch_adjust_rejects_values_past_the_ends(semitones):
+    connection = Recorder()
+    with pytest.raises(ValueError, match="must be from -3.0 to 3.0"):
+        Deck(connection, 2).set_pitch_adjust(semitones)
+    assert connection.sent == []
+
+
+def test_pitch_adjust_reading():
+    connection = Recorder()
+    assert Deck(connection, 1).pitch_adjust is None
+    connection.state[Deck._readings.pitch_adjust, 1] = -1.5
+    assert Deck(connection, 1).pitch_adjust == -1.5
+
+
 # -- volume -----------------------------------------------------------------------
 
 
@@ -837,7 +868,11 @@ def slot_recorder(slot, slot_type, status=1, playing=False, loaded=True):
 
 def fired(connection):
     """The names of the deck 1 commands sent, in order."""
-    names = {c.number: name for name, c in Deck._commands._by_name.items()}
+    names = {
+        c.number: name
+        for name, c in Deck._commands._by_name.items()
+        if not isinstance(c, (Range, Hundredths))
+    }
     assert all(fields["channel"] == 1 for _, fields in connection.sent)
     return [names[fields["note"]] for _, fields in connection.sent]
 

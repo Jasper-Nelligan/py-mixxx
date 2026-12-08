@@ -206,6 +206,15 @@ def test_reset_key_after_sync_key(mx, deck):
     )
 
 
+def test_pitch_adjust(mx, deck):
+    try:
+        deck.set_pitch_adjust(1.5)
+        wait_until(mx, lambda: deck.pitch_adjust == 1.5, "the pitch to rise")
+    finally:
+        deck.set_pitch_adjust(0.0)
+    wait_until(mx, lambda: deck.pitch_adjust == 0.0, "the pitch to reset")
+
+
 def test_volume(mx, deck):
     try:
         deck.set_volume(0.5)
