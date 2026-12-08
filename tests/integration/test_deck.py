@@ -192,6 +192,20 @@ def test_key_lock(mx, deck):
     wait_until(mx, lambda: deck.is_key_locked, "key lock to turn on")
 
 
+def test_reset_key_after_sync_key(mx, deck):
+    # The test tracks are click tracks without key tags, so either deck may have
+    # no key, and syncing may change nothing. Resetting must still match the file.
+    mx.load_track(2, path_of("banana"))
+    deck.sync_key()
+    deck.reset_key()
+    wait_until(
+        mx,
+        lambda: deck._readings.key is not None
+        and deck._readings.key == deck._readings.file_key,
+        "deck 1 to return to the track's key",
+    )
+
+
 def test_volume(mx, deck):
     try:
         deck.set_volume(0.5)
