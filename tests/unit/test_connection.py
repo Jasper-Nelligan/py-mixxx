@@ -354,6 +354,11 @@ def test_fader(deck, value, step, expected):
     assert deck.volume == expected
 
 
+def test_gain_of_one_is_exact(deck, value):
+    value(Deck._readings.gain, RANGE_STEPS // 4)
+    assert deck.gain == 1.0
+
+
 def test_orientation(deck, value):
     value(Deck._readings.orientation, 2)
     assert deck.orientation == "right"

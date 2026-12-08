@@ -460,6 +460,38 @@ def test_volume_readings(prop, value):
     assert getattr(Deck(connection, 1), prop) == value
 
 
+# -- gain -------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "gain, step", [(0.0, 0), (1.0, RANGE_STEPS // 4), (4.0, RANGE_STEPS)]
+)
+def test_set_gain(gain, step):
+    connection = Recorder()
+    Deck(connection, 2).set_gain(gain)
+    number = Deck._commands.gain.number
+    assert sent_ccs(connection) == [
+        (number, step >> 7),
+        (number + RANGE_LSB_OFFSET, step & 0x7F),
+    ]
+
+
+@pytest.mark.parametrize("gain", [-0.1, 4.1])
+def test_set_gain_rejects_values_past_the_ends(gain):
+    connection = Recorder()
+    with pytest.raises(ValueError, match="must be from 0.0 to 4.0"):
+        Deck(connection, 2).set_gain(gain)
+    assert connection.sent == []
+
+
+@pytest.mark.parametrize("prop, value", [("gain", 1.5), ("is_clipping", True)])
+def test_gain_readings(prop, value):
+    connection = Recorder()
+    assert getattr(Deck(connection, 1), prop) is None
+    connection.state[getattr(Deck._readings, prop), 1] = value
+    assert getattr(Deck(connection, 1), prop) == value
+
+
 # -- seeking ----------------------------------------------------------------------
 
 

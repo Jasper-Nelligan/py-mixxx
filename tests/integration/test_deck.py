@@ -218,6 +218,15 @@ def test_level(mx, deck):
     wait_until(mx, lambda: deck.level > 0, "the level meter to move")
 
 
+def test_gain(mx, deck):
+    try:
+        deck.set_gain(2.0)
+        wait_until(mx, lambda: deck.gain == 2.0, "the gain to double")
+    finally:
+        deck.set_gain(1.0)
+    wait_until(mx, lambda: deck.gain == 1.0, "the gain to reset")
+
+
 def test_beats(deck):
     deck.play()
     deck.wait_beat(timeout=5)
