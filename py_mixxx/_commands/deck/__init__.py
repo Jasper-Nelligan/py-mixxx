@@ -15,6 +15,7 @@ from . import (
     loops,
     position,
     quantize,
+    sync,
     transport,
 )
 from .beats import Beats
@@ -25,6 +26,7 @@ from .loading import Loading
 from .loops import Loops
 from .position import Position
 from .quantize import Quantize
+from .sync import Sync
 from .transport import Transport
 
 # Mixxx sends the readings in this order when the mapping starts.
@@ -38,6 +40,7 @@ _FEATURES = (
     hotcues,
     loops,
     quantize,
+    sync,
 )
 
 
@@ -51,6 +54,7 @@ class Deck(
     Hotcues,
     Loops,
     Quantize,
+    Sync,
     Crossfader,
     ControlGroup,
 ):

@@ -18,7 +18,7 @@ def test_state_of_empty_decks(mx):
         deck = mx.deck(number)
         assert deck.is_loaded is False, number
         assert deck.is_playing is False, number
-        assert deck.is_synced is False, number
+        assert deck.is_sync_locked is False, number
         assert deck.duration is None, number
         assert deck.position is None, number
         assert deck.remaining is None, number

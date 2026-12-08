@@ -34,7 +34,7 @@ PyMixxx.lastTick = null;
 PyMixxx.resendPending = false;
 
 // The largest value sent in three CCs. As tenths of a second that is about 58 hours,
-// and as hundredths about 5.8 hours.
+// as hundredths of a second about 5.8 hours, and as hundredths of a BPM 20971 BPM.
 PyMixxx.MAX_21_BITS = 2097151;
 
 // In seconds; 0 when no track is loaded. track_samples counts both stereo channels.
@@ -69,10 +69,13 @@ PyMixxx.send = function (signal, value) {
         midi.sendShortMsg(__NOTE_ON__ | signal.channel, signal.number, small + 1);
         return;
     }
-    if (signal.kind === "track_length" || signal.kind === "track_time") {
+    if (signal.kind === "track_length" || signal.kind === "track_time"
+            || signal.kind === "hundredths") {
         var units;
         if (signal.kind === "track_length") {
             units = Math.round(value * 10);
+        } else if (signal.kind === "hundredths") {
+            units = Math.round(value * 100);
         } else {
             // 0 means not set, so a cue at the very start is sent as 1.
             units = value < 0 ? 0 : Math.round(value * 100) + 1;

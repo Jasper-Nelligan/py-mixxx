@@ -65,7 +65,7 @@ def test_range_reading_needs_minimum_below_maximum(limits):
         Reading("r", "range", cc=1, lsb=2, **limits)
 
 
-@pytest.mark.parametrize("kind", ["track_length", "track_time"])
+@pytest.mark.parametrize("kind", ["track_length", "track_time", "hundredths"])
 @pytest.mark.parametrize(
     "numbers", [{"cc": 1, "lsb": 3}, {"cc": 1, "mid": 2}, {"mid": 2, "lsb": 3}]
 )

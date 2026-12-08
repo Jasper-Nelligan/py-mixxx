@@ -28,13 +28,15 @@ def _reset(profile):
         for deck in decks:
             # A new connection may not know the decks' real state yet, so send
             # these always, not only when a deck looks like it is synced or playing.
-            deck.sync(False)
+            deck.sync_lock(False)
             deck.pause()
         time.sleep(0.3)
         for deck in decks:
             deck._empty()
             mx._connection.wait(
-                lambda: not deck.is_synced, 5.0, f"deck {deck._deck} to turn sync off"
+                lambda: not deck.is_sync_locked,
+                5.0,
+                f"deck {deck._deck} to turn sync lock off",
             )
 
 

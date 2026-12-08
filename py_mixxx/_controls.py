@@ -241,6 +241,9 @@ class Reading(_Control):
                   mapping from a control in samples and track_samplerate. Sent
                   like "track_length", but in hundredths of a second plus 1, so
                   that 0 means not set. Read as None when not set.
+      "hundredths"
+                  a number of 0 or more, sent in hundredths like "track_length",
+                  so exact to 0.01. Sent only when it changes.
     """
 
     def __init__(
@@ -262,7 +265,7 @@ class Reading(_Control):
         elif kind in ("integer", "fraction", "range"):
             if note is not None or cc is None or mid is not None or lsb is None:
                 raise ValueError(f"{key}: kind {kind!r} needs cc and lsb only")
-        elif kind in ("track_length", "track_time"):
+        elif kind in ("track_length", "track_time", "hundredths"):
             if note is not None or cc is None or mid is None or lsb is None:
                 raise ValueError(f"{key}: kind {kind!r} needs cc, mid and lsb")
         else:

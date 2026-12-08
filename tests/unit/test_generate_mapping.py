@@ -194,7 +194,7 @@ def test_range_reading_has_its_limits(use_groups):
     assert (row["kind"], row["minimum"], row["maximum"]) == ("range", -1, 1)
 
 
-@pytest.mark.parametrize("kind", ["track_length", "track_time"])
+@pytest.mark.parametrize("kind", ["track_length", "track_time", "hundredths"])
 def test_three_cc_readings_have_their_middle_cc(use_groups, kind):
     use_groups(group(reading=Reading("reading", kind, cc=1, mid=2, lsb=3)))
     (row,) = generate_mapping.feedback_table()

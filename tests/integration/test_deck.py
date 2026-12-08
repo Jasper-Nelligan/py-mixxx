@@ -78,23 +78,55 @@ def test_load_loads_the_selected_track(mx, deck):
     assert mx.deck(2).duration == DURATION
 
 
-def test_sync(mx, deck):
+def test_sync_lock(mx, deck):
     mx.load_track(2, path_of("banana"))
     other = mx.deck(2)
-    assert deck.is_synced is False
+    assert deck.is_sync_locked is False
 
-    deck.sync()
-    wait_until(mx, lambda: deck.is_synced, "deck 1 to sync")
+    deck.sync_lock()
+    wait_until(mx, lambda: deck.is_sync_locked, "deck 1 to sync lock")
     time.sleep(SETTLE)
-    assert other.is_synced is False
+    assert other.is_sync_locked is False
 
-    other.sync()
-    wait_until(mx, lambda: other.is_synced, "deck 2 to sync")
+    other.sync_lock()
+    wait_until(mx, lambda: other.is_sync_locked, "deck 2 to sync lock")
 
-    deck.sync(False)
-    wait_until(mx, lambda: not deck.is_synced, "deck 1 to turn sync off")
+    deck.sync_lock(False)
+    wait_until(mx, lambda: not deck.is_sync_locked, "deck 1 to turn sync lock off")
     time.sleep(SETTLE)
-    assert other.is_synced is True
+    assert other.is_sync_locked is True
+
+
+def test_bpm(mx, deck):
+    # The test tracks are all 120 BPM.
+    wait_until(mx, lambda: deck.bpm is not None, "deck 1 to report its BPM")
+    assert deck.bpm == pytest.approx(120, abs=0.01)
+
+
+def test_beat_sync_lines_up_beats(mx, deck):
+    mx.load_track(2, path_of("banana"))
+    other = mx.deck(2)
+    deck.quantize()
+    wait_until(mx, lambda: deck.is_quantized, "quantize to turn on")
+    play(mx, 2)
+    other.wait_position(1, timeout=10)
+    deck.seek(0.25)  # a quarter of a 120 BPM beat out of step with deck 2
+    play(mx, 1)
+    deck.wait_position(1, timeout=10)
+
+    deck.beat_sync()
+    time.sleep(SETTLE)
+    assert deck.beat_offset(other) == pytest.approx(0, abs=0.05)
+    assert deck.bpm == pytest.approx(other.bpm, abs=0.01)
+    assert deck.is_sync_locked is False
+
+
+def test_sync_leader(mx, deck):
+    deck.sync_leader()
+    wait_until(mx, lambda: deck.is_sync_leader, "deck 1 to become sync leader")
+
+    deck.sync_leader(False)
+    wait_until(mx, lambda: deck.is_sync_leader is False, "deck 1 to stop leading")
 
 
 def test_quantize(mx, deck):

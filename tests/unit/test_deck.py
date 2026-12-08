@@ -7,7 +7,7 @@ START = 100.0
 GAP = loading._DOUBLE_TAP_GAP
 COMMANDS = {
     getattr(Deck._commands, name).number: name
-    for name in ("play", "load", "eject", "sync")
+    for name in ("play", "load", "eject", "sync_lock")
 }
 
 
@@ -220,6 +220,63 @@ def test_is_quantized(value):
     if value is not None:
         connection.state[Deck._readings.is_quantized, 1] = value
     assert Deck(connection, 1).is_quantized is value
+
+
+# -- sync -------------------------------------------------------------------------
+
+
+def sent_command(connection):
+    (kind, fields), = connection.sent
+    assert kind == "note_on"
+    assert fields["channel"] == 2
+    command = {c.number: c for c in Deck._commands}[fields["note"]]
+    return command, fields["velocity"]
+
+
+def test_beat_sync():
+    connection = Recorder()
+    Deck(connection, 2).beat_sync()
+    command, velocity = sent_command(connection)
+    assert (command.key, command.kind, velocity) == ("beatsync", "trigger", 127)
+
+
+@pytest.mark.parametrize(
+    "method, key", [("sync_leader", "sync_leader"), ("sync_lock", "sync_enabled")]
+)
+@pytest.mark.parametrize("args, velocity", [((), 127), ((True,), 127), ((False,), 1)])
+def test_sync_switches(method, key, args, velocity):
+    connection = Recorder()
+    getattr(Deck(connection, 2), method)(*args)
+    command, sent_velocity = sent_command(connection)
+    assert (command.key, command.kind, sent_velocity) == (key, "switch", velocity)
+
+
+@pytest.mark.parametrize("prop", ["is_sync_leader", "is_sync_locked"])
+@pytest.mark.parametrize("value", [None, True, False])
+def test_sync_states(prop, value):
+    connection = Recorder()
+    if value is not None:
+        connection.state[getattr(Deck._readings, prop), 1] = value
+    assert getattr(Deck(connection, 1), prop) is value
+
+
+@pytest.mark.parametrize(
+    "loaded, bpm, expected",
+    [
+        (None, 128.0, None),
+        (False, 128.0, None),
+        (True, None, None),
+        (True, 0.0, None),
+        (True, 127.55, 127.55),
+    ],
+)
+def test_bpm(loaded, bpm, expected):
+    connection = Recorder()
+    if loaded is not None:
+        connection.state[Deck._readings.is_loaded, 1] = loaded
+    if bpm is not None:
+        connection.state[Deck._readings.bpm, 1] = bpm
+    assert Deck(connection, 1).bpm == expected
 
 
 # -- seeking ----------------------------------------------------------------------

@@ -167,6 +167,8 @@ class Connection:
             combined /= 10
         elif reading.kind == "track_time":
             combined = None if combined == 0 else (combined - 1) / 100
+        elif reading.kind == "hundredths":
+            combined /= 100
         elif reading.kind == "fraction":
             combined /= 16383
         elif reading.kind == "range":

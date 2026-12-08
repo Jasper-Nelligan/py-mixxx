@@ -264,6 +264,16 @@ def test_cue_needs_all_its_bits(deck, note, cc):
     assert deck.cue is None
 
 
+def test_hundredths(deck, note, cc):
+    note(Deck._readings.is_loaded.number, 127)
+    bpm = Deck._readings.bpm
+    units = 12855
+    cc(bpm.number, units >> 14)
+    cc(bpm.mid, (units >> 7) & 0x7F)
+    cc(bpm.lsb, units & 0x7F)
+    assert deck.bpm == pytest.approx(128.55)
+
+
 @pytest.mark.parametrize("velocity, expected", [(1, 0), (2, 1), (5, 4), (127, 126)])
 def test_small_integer(connection, note, velocity, expected):
     reading = Deck._readings.hotcue_1_type
