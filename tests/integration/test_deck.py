@@ -227,6 +227,58 @@ def test_gain(mx, deck):
     wait_until(mx, lambda: deck.gain == 1.0, "the gain to reset")
 
 
+def test_eq(mx, deck):
+    try:
+        deck.set_eq(low=0.0, mid=2.0, high=0.5)
+        wait_until(
+            mx,
+            lambda: (deck.eq_low, deck.eq_mid, deck.eq_high) == (0.0, 2.0, 0.5),
+            "the EQ knobs to move",
+        )
+    finally:
+        deck.set_eq(low=1.0, mid=1.0, high=1.0)
+    wait_until(
+        mx,
+        lambda: (deck.eq_low, deck.eq_mid, deck.eq_high) == (1.0, 1.0, 1.0),
+        "the EQ knobs to reset",
+    )
+
+
+@pytest.mark.parametrize("band", ["low", "mid", "high"])
+def test_kill_eq(mx, deck, band):
+    # The test profile may keep the last setting, so set it before reading it.
+    deck.kill_eq(band, False)
+    wait_until(mx, lambda: deck.is_eq_killed(band) is False, f"the {band}s to return")
+    try:
+        deck.kill_eq(band)
+        wait_until(mx, lambda: deck.is_eq_killed(band), f"the {band}s to be cut")
+    finally:
+        deck.kill_eq(band, False)
+    wait_until(mx, lambda: deck.is_eq_killed(band) is False, f"the {band}s to return")
+
+
+def test_filter(mx, deck):
+    try:
+        deck.set_filter(0.25)
+        wait_until(mx, lambda: deck.filter == 0.25, "the filter to move")
+    finally:
+        deck.set_filter(0.5)
+    wait_until(mx, lambda: deck.filter == 0.5, "the filter to reset")
+
+
+def test_enable_filter(mx, deck):
+    deck.enable_filter()
+    wait_until(mx, lambda: deck.is_filter_enabled, "the filter to switch on")
+    try:
+        deck.enable_filter(False)
+        wait_until(
+            mx, lambda: deck.is_filter_enabled is False, "the filter to switch off"
+        )
+    finally:
+        deck.enable_filter()
+    wait_until(mx, lambda: deck.is_filter_enabled, "the filter to switch on")
+
+
 def test_beats(deck):
     deck.play()
     deck.wait_beat(timeout=5)

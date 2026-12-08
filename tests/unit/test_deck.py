@@ -492,6 +492,124 @@ def test_gain_readings(prop, value):
     assert getattr(Deck(connection, 1), prop) == value
 
 
+# -- eq and filter ----------------------------------------------------------------
+
+
+def range_ccs(name, step):
+    number = getattr(Deck._commands, name).number
+    return [(number, step >> 7), (number + RANGE_LSB_OFFSET, step & 0x7F)]
+
+
+@pytest.mark.parametrize(
+    "value, step", [(0.0, 0), (1.0, RANGE_STEPS // 4), (4.0, RANGE_STEPS)]
+)
+@pytest.mark.parametrize("band", ["low", "mid", "high"])
+def test_set_eq(band, value, step):
+    connection = Recorder()
+    Deck(connection, 2).set_eq(**{band: value})
+    assert sent_ccs(connection) == range_ccs(f"eq_{band}", step)
+
+
+def test_set_eq_sends_only_the_bands_given():
+    connection = Recorder()
+    Deck(connection, 2).set_eq(low=0.0, high=2.0)
+    assert sent_ccs(connection) == (
+        range_ccs("eq_low", 0) + range_ccs("eq_high", RANGE_STEPS // 2)
+    )
+
+
+@pytest.mark.parametrize("value", [-0.1, 4.1])
+def test_set_eq_sends_nothing_if_any_value_is_past_the_ends(value):
+    connection = Recorder()
+    with pytest.raises(ValueError, match="high must be from 0.0 to 4.0"):
+        Deck(connection, 2).set_eq(low=1.0, high=value)
+    assert connection.sent == []
+
+
+def test_set_eq_needs_a_band():
+    with pytest.raises(TypeError, match="at least one"):
+        Deck(Recorder(), 2).set_eq()
+
+
+@pytest.mark.parametrize(
+    "position, step", [(0.0, 0), (0.5, RANGE_STEPS // 2), (1.0, RANGE_STEPS)]
+)
+def test_set_filter(position, step):
+    connection = Recorder()
+    Deck(connection, 2).set_filter(position)
+    assert sent_ccs(connection) == range_ccs("filter", step)
+
+
+@pytest.mark.parametrize("position", [-0.1, 1.1])
+def test_set_filter_rejects_positions_past_the_ends(position):
+    connection = Recorder()
+    with pytest.raises(ValueError, match="must be from 0.0 to 1.0"):
+        Deck(connection, 2).set_filter(position)
+    assert connection.sent == []
+
+
+def sent_switch(connection):
+    (kind, fields), = connection.sent
+    assert kind == "note_on"
+    assert fields["channel"] == 2
+    command = NOTE_COMMANDS[fields["note"]]
+    return command.group, command.key, fields["velocity"]
+
+
+EQ_GROUP = "[EqualizerRack1_[Channel{deck}]_Effect1]"
+FILTER_GROUP = "[QuickEffectRack1_[Channel{deck}]]"
+
+
+@pytest.mark.parametrize("band, k", [("low", 1), ("mid", 2), ("high", 3)])
+@pytest.mark.parametrize("args, velocity", [((), 127), ((True,), 127), ((False,), 1)])
+def test_kill_eq(band, k, args, velocity):
+    connection = Recorder()
+    Deck(connection, 2).kill_eq(band, *args)
+    assert sent_switch(connection) == (EQ_GROUP, f"button_parameter{k}", velocity)
+
+
+@pytest.mark.parametrize("args, velocity", [((), 127), ((True,), 127), ((False,), 1)])
+def test_enable_filter(args, velocity):
+    connection = Recorder()
+    Deck(connection, 2).enable_filter(*args)
+    assert sent_switch(connection) == (FILTER_GROUP, "enabled", velocity)
+
+
+def test_bands_must_be_low_mid_or_high():
+    connection = Recorder()
+    deck = Deck(connection, 2)
+    with pytest.raises(ValueError, match="band must be"):
+        deck.kill_eq("bass")
+    with pytest.raises(ValueError, match="band must be"):
+        deck.is_eq_killed("bass")
+    assert connection.sent == []
+
+
+@pytest.mark.parametrize("band", ["low", "mid", "high"])
+def test_is_eq_killed(band):
+    connection = Recorder()
+    assert Deck(connection, 1).is_eq_killed(band) is None
+    connection.state[getattr(Deck._readings, f"is_{band}_killed"), 1] = True
+    assert Deck(connection, 1).is_eq_killed(band) is True
+
+
+@pytest.mark.parametrize(
+    "prop, value",
+    [
+        ("eq_low", 0.5),
+        ("eq_mid", 1.0),
+        ("eq_high", 4.0),
+        ("filter", 0.25),
+        ("is_filter_enabled", False),
+    ],
+)
+def test_eq_readings(prop, value):
+    connection = Recorder()
+    assert getattr(Deck(connection, 1), prop) is None
+    connection.state[getattr(Deck._readings, prop), 1] = value
+    assert getattr(Deck(connection, 1), prop) == value
+
+
 # -- seeking ----------------------------------------------------------------------
 
 

@@ -77,6 +77,8 @@ def _instances(control_type):
     for group in ALL_GROUPS:
         for control in group._controls(control_type):
             for deck, group_name in group._instances():
+                if control.group is not None:
+                    group_name = control.group.format(deck=deck)
                 yield control, deck, group_name
 
 

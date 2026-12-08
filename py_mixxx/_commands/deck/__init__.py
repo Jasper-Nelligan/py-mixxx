@@ -10,6 +10,7 @@ from . import (
     beats,
     crossfader,
     cue,
+    eq,
     gain,
     hotcues,
     keylock,
@@ -25,6 +26,7 @@ from . import (
 from .beats import Beats
 from .crossfader import Crossfader
 from .cue import Cue
+from .eq import Eq
 from .gain import Gain
 from .hotcues import Hotcues
 from .keylock import KeyLock
@@ -53,6 +55,7 @@ _FEATURES = (
     keylock,
     volume,
     gain,
+    eq,
 )
 
 
@@ -71,6 +74,7 @@ class Deck(
     Crossfader,
     Volume,
     Gain,
+    Eq,
     ControlGroup,
 ):
     """One of Mixxx's four decks.

@@ -237,6 +237,26 @@ def test_fader_reading_has_its_limits(use_groups):
     assert (row["kind"], row["minimum"], row["maximum"]) == ("fader", 0.0, 1.0)
 
 
+def test_controls_can_have_their_own_group(use_groups):
+    use_groups(
+        group(
+            "[Channel{deck}]",
+            own=Switch("own", note=1, group="[Fx_[Channel{deck}]]"),
+            shared=Switch("shared", note=2),
+            reading=Reading("reading", "switch", note=1, group="[Fx_[Channel{deck}]]"),
+        )
+    )
+    notes, _, _ = generate_mapping.command_tables()
+    assert [notes[deck, 1]["group"] for deck in (1, 2, 3, 4)] == [
+        f"[Fx_[Channel{deck}]]" for deck in (1, 2, 3, 4)
+    ]
+    assert notes[3, 2]["group"] == "[Channel3]"
+    rows = generate_mapping.feedback_table()
+    assert [row["group"] for row in rows] == [
+        f"[Fx_[Channel{deck}]]" for deck in (1, 2, 3, 4)
+    ]
+
+
 def test_only_faders_set_the_position(use_groups):
     use_groups(group(range=Range("range", -1, 1, cc=1), fader=Fader("fader", cc=2)))
     _, ranges, _ = generate_mapping.command_tables()

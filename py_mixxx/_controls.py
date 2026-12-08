@@ -86,16 +86,24 @@ class _GroupControls:
 
 
 class _Control:
-    def __init__(self, key):
+    def __init__(self, key, group=None):
         self.key = key
         self.label = key
+        # A Mixxx group that replaces the ControlGroup's own, such as
+        # "[EqualizerRack1_[Channel{deck}]_Effect1]"
+        self.group = group
 
 
 class Command(_Control):
-    """A control sent to Mixxx. Put it in a ControlGroup's _commands."""
+    """A control sent to Mixxx. Put it in a ControlGroup's _commands.
 
-    def __init__(self, key, number):
-        super().__init__(key)
+    Its Mixxx group is the ControlGroup's, unless it is given its own group,
+    in which {deck} stands for the deck number. It is still sent on the
+    ControlGroup's MIDI channel.
+    """
+
+    def __init__(self, key, number, group=None):
+        super().__init__(key, group)
         self.number = number
 
     def _bind(self, group):
@@ -171,8 +179,8 @@ class Switch(Command):
     kind = "switch"
     _sender = _SwitchSender
 
-    def __init__(self, key, *, note):
-        super().__init__(key, note)
+    def __init__(self, key, *, note, group=None):
+        super().__init__(key, note, group)
 
 
 class Trigger(Command):
@@ -231,8 +239,8 @@ class Range(Command):
 
     _sender = _RangeSender
 
-    def __init__(self, key, minimum, maximum, *, cc):
-        super().__init__(key, cc)
+    def __init__(self, key, minimum, maximum, *, cc, group=None):
+        super().__init__(key, cc, group)
         if not minimum < maximum:
             raise ValueError(f"{key}: minimum must be less than maximum")
         self.minimum = minimum
@@ -246,8 +254,8 @@ class Fader(Range):
     parameter) rather than its value, which can follow a curve.
     """
 
-    def __init__(self, key, *, cc):
-        super().__init__(key, 0.0, 1.0, cc=cc)
+    def __init__(self, key, *, cc, group=None):
+        super().__init__(key, 0.0, 1.0, cc=cc, group=group)
 
 
 class Hundredths(Command):
@@ -270,6 +278,7 @@ class Reading(_Control):
     """A control reported by Mixxx. Put it in a ControlGroup's _readings.
 
     Its value is the latest one Mixxx reported, or None if there is none yet.
+    Like a Command, it can be given its own Mixxx group.
 
     kind is one of:
       "switch"    on or off, sent as a note
@@ -311,8 +320,9 @@ class Reading(_Control):
         lsb=None,
         minimum=None,
         maximum=None,
+        group=None,
     ):
-        super().__init__(key)
+        super().__init__(key, group)
         if kind in ("switch", "small_integer"):
             if note is None or cc is not None or mid is not None or lsb is not None:
                 raise ValueError(f"{key}: kind {kind!r} needs note only")
