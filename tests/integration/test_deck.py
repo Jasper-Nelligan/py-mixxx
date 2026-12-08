@@ -229,10 +229,10 @@ def test_gain(mx, deck):
 
 def test_eq(mx, deck):
     try:
-        deck.set_eq(low=0.0, mid=2.0, high=0.5)
+        deck.set_eq(low=0.0, mid=2.0, high=0.4)
         wait_until(
             mx,
-            lambda: (deck.eq_low, deck.eq_mid, deck.eq_high) == (0.0, 2.0, 0.5),
+            lambda: (deck.eq_low, deck.eq_mid, deck.eq_high) == (0.0, 2.0, 0.4),
             "the EQ knobs to move",
         )
     finally:
