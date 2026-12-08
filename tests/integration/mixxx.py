@@ -28,6 +28,8 @@ from ..make_test_library import (
 ROOT = Path(__file__).resolve().parents[2]
 PROFILE = ROOT / "tests" / "mixxx_test_profile"
 MUSIC = PROFILE / "library"
+# Keeps the tests' recordings out of your own recordings folder.
+RECORDINGS = PROFILE / "recordings"
 
 # Written once the profile is complete. The profile is made again if it's out of date.
 _MARKER = PROFILE / "py-mixxx-test-profile.json"
@@ -44,6 +46,9 @@ py-mixxx {(PROFILE / "controllers" / "py-mixxx.midi.xml").as_posix()}
 
 [Library]
 RescanOnStartup 1
+
+[Recording]
+Directory {RECORDINGS.as_posix()}
 """  # the first stops a popup about hiding the menu bar
 _MIXXX_EXE = r"C:\Program Files\Mixxx\mixxx.exe"
 _LOOPMIDI_EXE = r"C:\Program Files (x86)\Tobias Erichsen\loopMIDI\loopMIDI.exe"

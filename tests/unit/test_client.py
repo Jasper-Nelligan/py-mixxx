@@ -5,6 +5,7 @@ from unittest.mock import Mock
 import pytest
 
 from py_mixxx import PyMixxx, _client as client
+from py_mixxx._commands import Recording
 from py_mixxx._deck_track_loader import LoadError
 from py_mixxx._tracks import Track, TracksError
 
@@ -17,6 +18,10 @@ class FakeConnection:
 
     def send(self, kind, **fields):
         self.sent.append((kind, fields))
+
+    def wait(self, predicate, timeout, what):
+        if not predicate():
+            raise TimeoutError(f"timed out waiting for {what}")
 
     def close(self):
         self.closed = True
@@ -135,6 +140,45 @@ def test_crossfader(mx):
 def test_crossfader_out_of_range(mx):
     with pytest.raises(ValueError, match="must be from -1.0 to 1.0"):
         mx.set_crossfader(2)
+
+
+# -- recording --------------------------------------------------------------------
+
+
+def set_recording_status(mx, value):
+    mx._connection.state[Recording._readings.status, None] = value
+
+
+@pytest.mark.parametrize(
+    "value, status, is_recording",
+    [
+        (None, None, None),
+        (0, "off", False),
+        (1, "starting", True),
+        (2, "recording", True),
+    ],
+)
+def test_recording_status(mx, value, status, is_recording):
+    if value is not None:
+        set_recording_status(mx, value)
+    assert mx.recording_status == status
+    assert mx.is_recording is is_recording
+
+
+@pytest.mark.parametrize("method, value", [("start", 2), ("stop", 0)])
+def test_recording_already_in_that_state(mx, method, value):
+    set_recording_status(mx, value)
+    getattr(mx, f"{method}_recording")()
+    assert mx._connection.sent == []
+
+
+@pytest.mark.parametrize("method, value", [("start", 0), ("stop", 2)])
+def test_recording_timeout_exits(mx, method, value):
+    set_recording_status(mx, value)
+    with pytest.raises(SystemExit, match=f"Mixxx to {method} recording"):
+        getattr(mx, f"{method}_recording")()
+    assert len(mx._connection.sent) == 1
+
 
 # -- loading ----------------------------------------------------------------------
 
