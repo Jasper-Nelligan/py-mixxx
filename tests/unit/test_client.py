@@ -136,6 +136,22 @@ def test_crossfader_out_of_range(mx):
     with pytest.raises(ValueError, match="must be from -1.0 to 1.0"):
         mx.set_crossfader(2)
 
+
+# -- main volume ------------------------------------------------------------------
+
+
+def test_main_volume(mx):
+    assert mx.main_volume is None
+    assert mx.main_level is None
+    assert mx.is_main_clipping is None
+    mx.set_main_volume(2.5)
+    assert len(mx._connection.sent) == 2
+
+
+def test_main_volume_out_of_range(mx):
+    with pytest.raises(ValueError, match="must be from 0.0 to 5.0"):
+        mx.set_main_volume(6)
+
 # -- loading ----------------------------------------------------------------------
 
 

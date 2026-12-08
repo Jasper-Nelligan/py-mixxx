@@ -51,3 +51,42 @@ def test_crossfader_reading(mixer, connection):
     assert mixer.crossfader is None
     connection.state[Mixer._readings.crossfader, None] = 0.25
     assert mixer.crossfader == 0.25
+
+
+# -- main volume ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "volume, step", [(0.0, 0), (1.0, RANGE_STEPS // 5), (5.0, RANGE_STEPS)]
+)
+def test_set_main_volume(mixer, connection, volume, step):
+    mixer.set_main_volume(volume)
+    assert steps_sent(connection) == step
+    assert connection.sent[0][1]["control"] == Mixer._commands.main_volume.number
+
+
+@pytest.mark.parametrize("volume", [-0.1, 5.1])
+def test_main_volume_out_of_range(mixer, connection, volume):
+    with pytest.raises(ValueError, match="main_volume must be from 0.0 to 5.0"):
+        mixer.set_main_volume(volume)
+    assert connection.sent == []
+
+
+def test_main_volume_sets_the_master_gain():
+    assert Mixer._commands.main_volume.key == "gain"
+    assert Mixer._commands.main_volume.group is None  # the Mixer's [Master]
+
+
+def test_main_meters_are_read_from_main():
+    assert Mixer._readings.main_level.group == "[Main]"
+    assert Mixer._readings.is_main_clipping.group == "[Main]"
+
+
+@pytest.mark.parametrize(
+    "prop, value",
+    [("main_volume", 1.5), ("main_level", 0.25), ("is_main_clipping", True)],
+)
+def test_main_volume_readings(mixer, connection, prop, value):
+    assert getattr(mixer, prop) is None
+    connection.state[getattr(Mixer._readings, prop), None] = value
+    assert getattr(mixer, prop) == value

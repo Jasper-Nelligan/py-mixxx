@@ -4,7 +4,14 @@ import pytest
 
 from py_mixxx._protocol import DECKS
 
-from .helpers import DEFAULT_CROSSFADER, DEFAULT_SIDES, SETTLE, wait_until
+from .helpers import (
+    DEFAULT_CROSSFADER,
+    DEFAULT_SIDES,
+    SETTLE,
+    path_of,
+    play,
+    wait_until,
+)
 
 
 # -- crossfader -------------------------------------------------------------------
@@ -64,3 +71,22 @@ def test_centre_spelling(mx):
     deck = mx.deck(1)
     deck.set_orientation("centre")
     wait_until(mx, lambda: deck.orientation == "center", "deck 1 to be in the center")
+
+
+# -- main volume ------------------------------------------------------------------
+
+
+def test_main_volume(mx):
+    try:
+        mx.set_main_volume(2.0)
+        wait_until(mx, lambda: mx.main_volume == 2.0, "the main volume to double")
+    finally:
+        mx.set_main_volume(1.0)
+    wait_until(mx, lambda: mx.main_volume == 1.0, "the main volume to reset")
+
+
+def test_main_level(mx):
+    mx.load_track(1, path_of("apple"))
+    play(mx, 1)
+    wait_until(mx, lambda: mx.main_level > 0, "the main level meter to move")
+    assert mx.is_main_clipping in (True, False)

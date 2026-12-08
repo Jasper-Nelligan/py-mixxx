@@ -2,13 +2,14 @@
 
 from ..._controls import CommandSet, ControlGroup, ReadingSet
 from .._features import combine
-from . import crossfader
+from . import crossfader, main_volume
 from .crossfader import Crossfader
+from .main_volume import MainVolume
 
-_FEATURES = (crossfader,)
+_FEATURES = (crossfader, main_volume)
 
 
-class Mixer(Crossfader, ControlGroup):
+class Mixer(Crossfader, MainVolume, ControlGroup):
     _name = "[Master]"
 
     _commands = CommandSet(**combine("Mixer", _FEATURES, "COMMANDS"))

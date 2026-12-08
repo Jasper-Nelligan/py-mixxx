@@ -339,6 +339,14 @@ def test_range(connection, cc, step, expected):
     assert Mixer(connection).crossfader == expected
 
 
+def test_main_volume_of_one_is_exact(connection, cc):
+    main_volume = Mixer._readings.main_volume
+    step = RANGE_STEPS // 5
+    cc(main_volume.number, step >> 7, channel=FEEDBACK_CHANNEL)
+    cc(main_volume.lsb, step & 0x7F, channel=FEEDBACK_CHANNEL)
+    assert Mixer(connection).main_volume == 1.0
+
+
 def test_range_above_the_last_step_is_the_maximum(connection, cc):
     crossfader = Mixer._readings.crossfader
     cc(crossfader.number, 0x7F, channel=FEEDBACK_CHANNEL)
