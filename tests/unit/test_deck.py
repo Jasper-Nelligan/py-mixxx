@@ -610,6 +610,92 @@ def test_eq_readings(prop, value):
     assert getattr(Deck(connection, 1), prop) == value
 
 
+# -- effects ----------------------------------------------------------------------
+
+EFFECT_NAMES = ("whitenoise", "echo", "pitchshift")
+UNIT_GROUP = "[EffectRack1_EffectUnit{deck}]"
+SLOT_GROUP = "[EffectRack1_EffectUnit{deck}_Effect1]"
+
+
+@pytest.mark.parametrize("name, number", [("echo", 2), ("Pitch Shift", 3)])
+def test_load_effect(name, number):
+    connection = Recorder()
+    assert Deck(connection, 2, EFFECT_NAMES).load_effect(name) is True
+    *ccs, switch = connection.sent
+    command = Deck._commands.loaded_effect
+    assert command.group == SLOT_GROUP
+    assert [(f["channel"], f["control"], f["value"]) for _, f in ccs] == [
+        (2, cc, value) for cc, value in hundredths_ccs(command, number * 100)
+    ]
+    connection.sent = [switch]
+    assert sent_switch(connection) == (SLOT_GROUP, "enabled", 127)
+
+
+def test_load_effect_ignores_unknown_names():
+    connection = Recorder()
+    assert Deck(connection, 2, EFFECT_NAMES).load_effect("reverb") is False
+    assert connection.sent == []
+
+
+def test_effect_names():
+    assert Deck(Recorder(), 1, list(EFFECT_NAMES)).effect_names == EFFECT_NAMES
+    assert Deck(Recorder(), 1).effect_names == ()
+
+
+@pytest.mark.parametrize(
+    "number, name", [(None, None), (0, None), (2, "echo"), (4, None)]
+)
+def test_effect(number, name):
+    connection = Recorder()
+    connection.state[Deck._readings.loaded_effect, 1] = number
+    assert Deck(connection, 1, EFFECT_NAMES).effect == name
+
+
+@pytest.mark.parametrize("args, velocity", [((), 127), ((True,), 127), ((False,), 1)])
+def test_enable_effect(args, velocity):
+    connection = Recorder()
+    Deck(connection, 2).enable_effect(*args)
+    assert sent_switch(connection) == (
+        UNIT_GROUP,
+        "group_[Channel{deck}]_enable",
+        velocity,
+    )
+
+
+@pytest.mark.parametrize(
+    "method, name",
+    [("set_effect_knob", "effect_knob"), ("set_effect_mix", "effect_mix")],
+)
+@pytest.mark.parametrize(
+    "value, step", [(0.0, 0), (0.5, RANGE_STEPS // 2), (1.0, RANGE_STEPS)]
+)
+def test_effect_knobs(method, name, value, step):
+    connection = Recorder()
+    getattr(Deck(connection, 2), method)(value)
+    assert getattr(Deck._commands, name).group == UNIT_GROUP
+    assert sent_ccs(connection) == range_ccs(name, step)
+
+
+@pytest.mark.parametrize("method", ["set_effect_knob", "set_effect_mix"])
+@pytest.mark.parametrize("value", [-0.1, 1.1])
+def test_effect_knobs_reject_values_past_the_ends(method, value):
+    connection = Recorder()
+    with pytest.raises(ValueError, match="must be from 0.0 to 1.0"):
+        getattr(Deck(connection, 2), method)(value)
+    assert connection.sent == []
+
+
+@pytest.mark.parametrize(
+    "prop, value",
+    [("is_effect_enabled", True), ("effect_knob", 0.25), ("effect_mix", 1.0)],
+)
+def test_effect_readings(prop, value):
+    connection = Recorder()
+    assert getattr(Deck(connection, 1), prop) is None
+    connection.state[getattr(Deck._readings, prop), 1] = value
+    assert getattr(Deck(connection, 1), prop) == value
+
+
 # -- seeking ----------------------------------------------------------------------
 
 

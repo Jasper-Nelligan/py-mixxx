@@ -10,6 +10,7 @@ from . import (
     beats,
     crossfader,
     cue,
+    effects,
     eq,
     gain,
     hotcues,
@@ -26,6 +27,7 @@ from . import (
 from .beats import Beats
 from .crossfader import Crossfader
 from .cue import Cue
+from .effects import Effects
 from .eq import Eq
 from .gain import Gain
 from .hotcues import Hotcues
@@ -56,6 +58,7 @@ _FEATURES = (
     volume,
     gain,
     eq,
+    effects,
 )
 
 
@@ -75,6 +78,7 @@ class Deck(
     Volume,
     Gain,
     Eq,
+    Effects,
     ControlGroup,
 ):
     """One of Mixxx's four decks.
@@ -87,6 +91,7 @@ class Deck(
     _commands = CommandSet(**combine("Deck", _FEATURES, "COMMANDS"))
     _readings = ReadingSet(**combine("Deck", _FEATURES, "READINGS"))
 
-    def __init__(self, connection, deck=None):
+    def __init__(self, connection, deck=None, effect_names=()):
         super().__init__(connection, deck)
         self._held_rolls = []  # loop roll lengths in beats, in the order held
+        self._effect_names = tuple(effect_names)  # Mixxx's effect list, in order

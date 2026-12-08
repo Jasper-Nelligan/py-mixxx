@@ -279,6 +279,39 @@ def test_enable_filter(mx, deck):
     wait_until(mx, lambda: deck.is_filter_enabled, "the filter to switch on")
 
 
+def test_load_effect(mx, deck):
+    # Two effects, so the second load is seen even if the first was already there.
+    for name in ("echo", "reverb"):
+        assert deck.load_effect(name)
+        wait_until(mx, lambda: deck.effect == name, f"{name} to load")
+    assert deck.load_effect("no such effect") is False
+
+
+def test_enable_effect(mx, deck):
+    # The test profile may keep the last setting, so set it before reading it.
+    deck.enable_effect(False)
+    wait_until(mx, lambda: deck.is_effect_enabled is False, "the effect to be off")
+    try:
+        deck.enable_effect()
+        wait_until(mx, lambda: deck.is_effect_enabled, "the effect to be on")
+    finally:
+        deck.enable_effect(False)
+    wait_until(mx, lambda: deck.is_effect_enabled is False, "the effect to be off")
+
+
+@pytest.mark.parametrize("name", ["effect_knob", "effect_mix"])
+def test_effect_knobs(mx, deck, name):
+    set_knob = getattr(deck, f"set_{name}")
+    set_knob(0.5)
+    wait_until(mx, lambda: getattr(deck, name) == 0.5, f"the {name} to move")
+    try:
+        set_knob(0.25)
+        wait_until(mx, lambda: getattr(deck, name) == 0.25, f"the {name} to move")
+    finally:
+        set_knob(0.5)
+    wait_until(mx, lambda: getattr(deck, name) == 0.5, f"the {name} to reset")
+
+
 def test_beats(deck):
     deck.play()
     deck.wait_beat(timeout=5)

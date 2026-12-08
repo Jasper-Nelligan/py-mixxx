@@ -37,6 +37,9 @@ class FakeLoader:
         self.loaded.append((deck, self.tracks[index].title))
 
 
+EFFECTS = ("echo", "reverb")
+
+
 @pytest.fixture
 def library(tmp_path):
     """The tracks in the fake Mixxx's library. Change it to change the library."""
@@ -48,6 +51,7 @@ def settings(tmp_path, library, monkeypatch):
     (tmp_path / "mixxx.cfg").touch()
     monkeypatch.setattr(client.generate_mapping, "install", lambda directory: None)
     monkeypatch.setattr(client, "read_all_tracks", lambda directory: list(library))
+    monkeypatch.setattr(client, "read_effect_names", lambda directory: EFFECTS)
     monkeypatch.setattr(client, "Connection", FakeConnection)
     monkeypatch.setattr(client, "DeckTrackLoader", FakeLoader)
     return tmp_path
@@ -116,6 +120,10 @@ def test_invalid_deck_is_reported_before_a_missing_track(mx, tmp_path):
 
 
 # -- crossfader -------------------------------------------------------------------
+
+
+def test_decks_get_the_effect_list(mx):
+    assert [mx.deck(n).effect_names for n in (1, 2, 3, 4)] == [EFFECTS] * 4
 
 
 def test_crossfader(mx):

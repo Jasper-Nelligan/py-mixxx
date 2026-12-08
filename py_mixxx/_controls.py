@@ -97,9 +97,9 @@ class _Control:
 class Command(_Control):
     """A control sent to Mixxx. Put it in a ControlGroup's _commands.
 
-    Its Mixxx group is the ControlGroup's, unless it is given its own group,
-    in which {deck} stands for the deck number. It is still sent on the
-    ControlGroup's MIDI channel.
+    Its Mixxx group is the ControlGroup's, unless it is given its own group.
+    In that group and in key, {deck} stands for the deck number. It is still
+    sent on the ControlGroup's MIDI channel.
     """
 
     def __init__(self, key, number, group=None):
@@ -268,8 +268,8 @@ class Hundredths(Command):
     kind = "hundredths"
     _sender = _HundredthsSender
 
-    def __init__(self, key, *, cc, mid, lsb):
-        super().__init__(key, cc)
+    def __init__(self, key, *, cc, mid, lsb, group=None):
+        super().__init__(key, cc, group)
         self.mid = mid
         self.lsb = lsb
 

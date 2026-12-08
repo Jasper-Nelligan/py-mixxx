@@ -257,6 +257,24 @@ def test_controls_can_have_their_own_group(use_groups):
     ]
 
 
+def test_keys_can_name_the_deck(use_groups):
+    use_groups(
+        group(
+            "[Channel{deck}]",
+            command=Switch("send_[Channel{deck}]", note=1),
+            reading=Reading("send_[Channel{deck}]", "switch", note=1),
+        )
+    )
+    notes, _, _ = generate_mapping.command_tables()
+    assert [notes[deck, 1]["key"] for deck in (1, 2, 3, 4)] == [
+        f"send_[Channel{deck}]" for deck in (1, 2, 3, 4)
+    ]
+    rows = generate_mapping.feedback_table()
+    assert [row["key"] for row in rows] == [
+        f"send_[Channel{deck}]" for deck in (1, 2, 3, 4)
+    ]
+
+
 def test_only_faders_set_the_position(use_groups):
     use_groups(group(range=Range("range", -1, 1, cc=1), fader=Fader("fader", cc=2)))
     _, ranges, _ = generate_mapping.command_tables()

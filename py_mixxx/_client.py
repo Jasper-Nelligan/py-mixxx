@@ -8,6 +8,7 @@ from ._connection import Connection
 from ._console import redText, yellowText
 from ._protocol import DECKS
 from ._deck_track_loader import DeckTrackLoader, LoadError
+from ._effects import read_effect_names
 from ._tracks import TracksError, read_all_tracks
 
 
@@ -44,6 +45,8 @@ class PyMixxx:
             2. Connects to Mixxx. If Mixxx is still loading, it waits up to five
                minutes.
             3. Reads your track library.
+            4. Reads your effect list from Mixxx's effects.xml. If it can't be
+               read, warns, and Deck.load_effect() won't load anything.
 
         Args:
             settings_path: Your Mixxx settings directory. Defaults to
@@ -75,13 +78,16 @@ class PyMixxx:
         self._directory = directory
 
         self._tracks = self._read_tracks()  # in the order of their indexes
+        effect_names = read_effect_names(directory)
 
         try:
             self._connection = Connection()
         except OSError as error:  # includes ConnectionError
             color = yellowText if getattr(error, "is_warning", False) else redText
             sys.exit(color(f"py-mixxx: {error}"))
-        self._decks = {deck: Deck(self._connection, deck) for deck in DECKS}
+        self._decks = {
+            deck: Deck(self._connection, deck, effect_names) for deck in DECKS
+        }
         self._library = Library(self._connection)
         self._mixer = Mixer(self._connection)
         self._track_loader = DeckTrackLoader(

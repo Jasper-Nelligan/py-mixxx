@@ -79,7 +79,9 @@ def _instances(control_type):
             for deck, group_name in group._instances():
                 if control.group is not None:
                     group_name = control.group.format(deck=deck)
-                yield control, deck, group_name
+                # A key such as "group_[Channel{deck}]_enable" names the deck too
+                key = control.key.replace("{deck}", str(deck))
+                yield control, deck, group_name, key
 
 
 def command_tables():
@@ -89,9 +91,9 @@ def command_tables():
     """
     used_notes, used_ccs, notes, ranges, numbers = {}, {}, {}, {}, {}
     _claim(used_notes, COMMAND_CHANNEL, RESEND_NOTE, "RESEND_NOTE")
-    for command, deck, group in _instances(Command):
+    for command, deck, group, key in _instances(Command):
         channel, number = command_channel(deck), command.number
-        control = {"group": group, "key": command.key}
+        control = {"group": group, "key": key}
         if isinstance(command, Range):
             # The low-bits CCs take the numbers above these.
             _claim(
@@ -120,11 +122,11 @@ def feedback_table():
     notes, ccs, rows = {}, {}, []
     _claim(notes, FEEDBACK_CHANNEL, RESENT_NOTE, "RESENT_NOTE")
     _claim(notes, FEEDBACK_CHANNEL, LOADING_NOTE, "LOADING_NOTE")
-    for reading, deck, group in _instances(Reading):
+    for reading, deck, group, key in _instances(Reading):
         channel = feedback_channel(deck)
         row = {
             "group": group,
-            "key": reading.key,
+            "key": key,
             "kind": reading.kind,
             "channel": channel,
             "number": reading.number,
