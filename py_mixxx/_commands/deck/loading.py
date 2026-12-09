@@ -30,32 +30,34 @@ class Loading:
         # A previous script may have only just used the deck.
         self._last_eject = self._last_load = time.monotonic()
 
-    def load(self, path):
-        r"""Load a track from your Mixxx library onto the deck, replacing its track.
+    def load(self, file_name):
+        """Load a track from your Mixxx library onto the deck, replacing its track.
 
-        Stops and empties the deck first. Reads your track library again each
-        time, so changes from a Mixxx library scan are picked up without
-        restarting your script. Shows the main Tracks view in Mixxx, empties
-        the search box and sorts the tracks by title. Other tracks may briefly
-        appear on the deck while it finds yours. Don't change the selection in
-        Mixxx while the script is running.
+        Finds the track by its file name, wherever the file is in your library
+        folders. Stops and empties the deck first. Reads your track library
+        again each time, so changes from a Mixxx library scan are picked up
+        without restarting your script. Shows the main Tracks view in Mixxx,
+        empties the search box and sorts the tracks by title. Other tracks may
+        briefly appear on the deck while it finds yours. Don't change the
+        selection in Mixxx while the script is running.
 
         Args:
-            path: The track's file. For a path with backslashes, add r before
-                the opening quote: r"C:\Music\song.mp3". Forward slashes also
-                work: "C:/Music/song.mp3".
+            file_name: The name of the track's file, without its folder, like
+                "song.mp3". Upper and lower case don't matter.
 
         Returns:
             The track's length in seconds.
 
         Raises:
-            LoadError: The file isn't in your library, the library can't be
-                read, or the track can't be found or loaded.
+            ValueError: file_name includes a folder, or is empty.
+            LoadError: No track in your library has that file name, more than
+                one does, the library can't be read, or the track can't be
+                found or loaded.
             TimeoutError: The deck can't be stopped or emptied, or Mixxx
                 doesn't confirm that the library is sorted by title.
         """
         print("py-mixxx: Loading tracks...", file=sys.stderr, flush=True)
-        self._track_loader.load_path(self, path)
+        self._track_loader.load_file_name(self, file_name)
         return self.duration
 
     def _load_selected(self, timeout=10.0):

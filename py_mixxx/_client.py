@@ -32,7 +32,7 @@ class PyMixxx:
 
         with PyMixxx() as mx:
             deck = mx.deck(1)
-            deck.load(r"C:\Music\song.mp3")
+            deck.load("song.mp3")
             deck.play()
 
         # With a custom settings directory:

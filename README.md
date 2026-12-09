@@ -64,11 +64,11 @@ from py_mixxx import PyMixxx
 
 with PyMixxx() as mx:
     deck = mx.deck(1)
-    deck.load(r"C:\Music\song.mp3")
+    deck.load("song.mp3")
     deck.play()
 ```
 
-Replace the file path with a track that is in your Mixxx library. If you use a [different settings directory](#3-add-the-mapping-to-mixxx), pass its path to `PyMixxx`.
+Replace `song.mp3` with the file name of a track in your Mixxx library. If you use a [different settings directory](#3-add-the-mapping-to-mixxx), pass its path to `PyMixxx`.
 
 > [!IMPORTANT]
 > **Don't change the selection or sort order in Mixxx while your script is running.**

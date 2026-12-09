@@ -1,7 +1,6 @@
 """Shared by the integration tests."""
 
 from ..make_test_library import file_names
-from . import mixxx
 
 # Long enough for an unwanted change to be reported, before checking there is none.
 SETTLE = 0.5
@@ -14,9 +13,9 @@ DEFAULT_CROSSFADER = 0.0
 DEFAULT_TEMPO_RANGE = 0.08
 
 
-def path_of(title):
-    """The path of the track with a title."""
-    return mixxx.MUSIC / file_names()[title]
+def file_name_of(title):
+    """The file name of the track with a title."""
+    return file_names()[title]
 
 
 def wait_until(mx, predicate, what, timeout=5.0):

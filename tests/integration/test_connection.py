@@ -7,7 +7,7 @@ from py_mixxx._controls import Reading
 from py_mixxx._protocol import DECKS
 
 from ..make_test_library import TRACKS
-from .helpers import path_of, play
+from .helpers import file_name_of, play
 from .mixxx import ROOT
 
 
@@ -26,7 +26,7 @@ def test_state_of_empty_decks(mx):
 
 def test_next_connection_sees_a_playing_deck(profile, clean_decks):
     with PyMixxx(profile) as first:
-        first.deck(1).load(path_of("apple"))
+        first.deck(1).load(file_name_of("apple"))
         play(first, 1)
 
     with PyMixxx(profile) as second:
@@ -58,7 +58,7 @@ while time.monotonic() < end:
 def test_closing_while_decks_are_playing(mx):
     # Every deck, as more messages make it likelier to close while one is arriving.
     for number in DECKS:
-        mx.deck(number).load(path_of("A-B"))
+        mx.deck(number).load(file_name_of("A-B"))
     for number in DECKS:
         play(mx, number)
 

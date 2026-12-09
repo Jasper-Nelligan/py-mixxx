@@ -6,7 +6,7 @@ When it's unknown, it is worked out by loading tracks and comparing their durati
 """
 
 import sqlite3
-from pathlib import Path
+from pathlib import PureWindowsPath
 
 from ._errors import LoadError, TracksError
 
@@ -25,18 +25,34 @@ class DeckTrackLoader:
             self._tracks = tracks
             self._library.row = None
 
-    def load_path(self, deck, path):
-        """Load the track whose file is at path, reading the library again first."""
+    def load_file_name(self, deck, file_name):
+        """Load the track whose file has this name, reading the library again first."""
+        name = str(file_name)
+        if not name or PureWindowsPath(name).name != name:
+            raise ValueError(
+                f"Give only the track's file name, like 'song.mp3', not {name!r}"
+            )
         try:
             self.set_tracks(self._read_tracks())
         except (sqlite3.Error, TracksError) as error:
             raise LoadError(f"Could not read your Mixxx library: {error}") from error
-        wanted = Path(path).resolve()
-        for track in self._tracks:
-            if Path(track.location).resolve() == wanted:
-                self.load(deck, track.index)
-                return
-        raise LoadError(f"Not a track in your Mixxx library: {wanted}")
+        # Windows file names ignore case.
+        matches = [
+            track
+            for track in self._tracks
+            if PureWindowsPath(track.location).name.casefold() == name.casefold()
+        ]
+        if not matches:
+            raise LoadError(
+                f"No track in your Mixxx library has the file name {name!r}"
+            )
+        if len(matches) > 1:
+            locations = "\n".join(f"  {track.location}" for track in matches)
+            raise LoadError(
+                f"More than one track in your Mixxx library has the file name "
+                f"{name!r}. Rename all but one of them:\n{locations}"
+            )
+        self.load(deck, matches[0].index)
 
     def load(self, deck, index):
         if not self._tracks:

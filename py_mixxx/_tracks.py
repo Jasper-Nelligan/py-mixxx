@@ -122,5 +122,5 @@ def _warn_about_ties(keyed):
                 "Some tracks have the same title, so their order may not match "
                 f"Mixxx's: {titles}"
             ),
-            stacklevel=6,  # the line that calls PyMixxx() or load_track()
+            stacklevel=6,  # the line that calls PyMixxx() or Deck.load()
         )

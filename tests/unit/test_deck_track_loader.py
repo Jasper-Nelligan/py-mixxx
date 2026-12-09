@@ -168,39 +168,67 @@ def make_library(tmp_path, durations):
     return mixxx, loader, library
 
 
-def test_load_path(tmp_path):
+def test_load_file_name(tmp_path):
     mixxx, loader, _ = make_library(tmp_path, UNIQUE)
-    loader.load_path(mixxx, tmp_path / "2.mp3")
+    loader.load_file_name(mixxx, "2.mp3")
     assert mixxx.selected == 2
 
 
-def test_load_path_with_another_spelling(tmp_path):
-    mixxx, loader, _ = make_library(tmp_path, UNIQUE)
-    loader.load_path(mixxx, str(tmp_path / "x" / ".." / "1.mp3").upper())
+def test_load_file_name_ignores_case(tmp_path):
+    mixxx, loader, library = make_library(tmp_path, UNIQUE)
+    library[1] = Track(1, 1, "Track 1", "", 40.0, str(tmp_path / "Song.MP3"))
+    loader.load_file_name(mixxx, "song.mp3")
     assert mixxx.selected == 1
 
 
-def test_load_path_sees_a_track_added_since_the_last_load(tmp_path):
+def test_load_file_name_in_a_subfolder(tmp_path):
+    mixxx, loader, library = make_library(tmp_path, UNIQUE)
+    library[3] = Track(3, 3, "Track 3", "", 60.0, "C:/Music/Deep/Folder/deep.mp3")
+    loader.load_file_name(mixxx, "deep.mp3")
+    assert mixxx.selected == 3
+
+
+def test_load_file_name_sees_a_track_added_since_the_last_load(tmp_path):
     mixxx, loader, library = make_library(tmp_path, (30, 40))
-    loader.load_path(mixxx, tmp_path / "0.mp3")
+    loader.load_file_name(mixxx, "0.mp3")
     mixxx.durations = (30, 40, 50)
     library.append(Track(2, 2, "Track 2", "", 50.0, str(tmp_path / "2.mp3")))
 
-    loader.load_path(mixxx, tmp_path / "2.mp3")
+    loader.load_file_name(mixxx, "2.mp3")
 
     assert mixxx.selected == 2
 
 
-def test_load_path_not_in_the_library(tmp_path):
+def test_load_file_name_not_in_the_library(tmp_path):
     mixxx, loader, _ = make_library(tmp_path, UNIQUE)
-    with pytest.raises(LoadError, match="Not a track in your Mixxx library"):
-        loader.load_path(mixxx, tmp_path / "missing.mp3")
+    with pytest.raises(LoadError, match="No track in your Mixxx library"):
+        loader.load_file_name(mixxx, "missing.mp3")
+    assert mixxx.loads == 0
+
+
+def test_load_file_name_shared_by_two_tracks(tmp_path):
+    mixxx, loader, library = make_library(tmp_path, UNIQUE)
+    library[2] = Track(2, 2, "Track 2", "", 50.0, str(tmp_path / "other" / "1.mp3"))
+    with pytest.raises(LoadError, match="More than one track") as error:
+        loader.load_file_name(mixxx, "1.mp3")
+    assert str(tmp_path / "other" / "1.mp3") in str(error.value)
+    assert mixxx.loads == 0
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["", "C:/Music/song.mp3", r"C:\Music\song.mp3", "Music/song.mp3", "C:song.mp3"],
+)
+def test_load_file_name_with_a_folder(tmp_path, name):
+    mixxx, loader, _ = make_library(tmp_path, UNIQUE)
+    with pytest.raises(ValueError, match="only the track's file name"):
+        loader.load_file_name(mixxx, name)
     assert mixxx.loads == 0
 
 
 @pytest.mark.parametrize("error", [sqlite3.Error("locked"), TracksError("no ICU")])
-def test_load_path_when_the_library_cannot_be_read(error):
+def test_load_file_name_when_the_library_cannot_be_read(error):
     mixxx = FakeMixxx(UNIQUE)
     loader = DeckTrackLoader([], mixxx, mixxx, mixxx, Mock(side_effect=error))
     with pytest.raises(LoadError, match=f"Could not read your Mixxx library: {error}"):
-        loader.load_path(mixxx, "song.mp3")
+        loader.load_file_name(mixxx, "song.mp3")

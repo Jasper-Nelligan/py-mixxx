@@ -5,7 +5,7 @@ import pytest
 from py_mixxx._protocol import DECKS
 
 from ..make_test_library import TRACKS
-from .helpers import DEFAULT_TEMPO_RANGE, SETTLE, path_of, play, wait_until
+from .helpers import DEFAULT_TEMPO_RANGE, SETTLE, file_name_of, play, wait_until
 
 TITLE = "apple"
 DURATION = TRACKS[TITLE]
@@ -14,7 +14,7 @@ DURATION = TRACKS[TITLE]
 @pytest.fixture
 def deck(mx):
     """Deck 1, with a track loaded."""
-    mx.deck(1).load(path_of(TITLE))
+    mx.deck(1).load(file_name_of(TITLE))
     return mx.deck(1)
 
 
@@ -63,7 +63,7 @@ def test_seek(mx, deck):
 
 @pytest.mark.parametrize("number", DECKS)
 def test_decks_are_independent(mx, number):
-    mx.deck(number).load(path_of(TITLE))
+    mx.deck(number).load(file_name_of(TITLE))
     assert mx.deck(number).duration == DURATION
     play(mx, number)
 
@@ -74,12 +74,12 @@ def test_decks_are_independent(mx, number):
 
 
 def test_load_returns_the_duration(mx):
-    assert mx.deck(2).load(path_of(TITLE)) == DURATION
+    assert mx.deck(2).load(file_name_of(TITLE)) == DURATION
     assert mx.deck(2).duration == DURATION
 
 
 def test_sync_lock(mx, deck):
-    mx.deck(2).load(path_of("banana"))
+    mx.deck(2).load(file_name_of("banana"))
     other = mx.deck(2)
     assert deck.is_sync_locked is False
 
@@ -104,7 +104,7 @@ def test_bpm(mx, deck):
 
 
 def test_beat_sync_lines_up_beats(mx, deck):
-    mx.deck(2).load(path_of("banana"))
+    mx.deck(2).load(file_name_of("banana"))
     other = mx.deck(2)
     deck.quantize()
     wait_until(mx, lambda: deck.is_quantized, "quantize to turn on")
@@ -198,7 +198,7 @@ def test_key_lock(mx, deck):
 def test_reset_key_after_sync_key(mx, deck):
     # The test tracks are click tracks without key tags, so either deck may have
     # no key, and syncing may change nothing. Resetting must still match the file.
-    mx.deck(2).load(path_of("banana"))
+    mx.deck(2).load(file_name_of("banana"))
     deck.sync_key()
     deck.reset_key()
     wait_until(

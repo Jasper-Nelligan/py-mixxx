@@ -11,7 +11,7 @@ from py_mixxx._commands import Deck
 from py_mixxx._deck_track_loader import DeckTrackLoader
 
 from ..make_test_library import TRACKS
-from .helpers import SETTLE, path_of, play, wait_until
+from .helpers import SETTLE, file_name_of, play, wait_until
 
 # One attempt to load, and no searches for the selected row.
 ONE_LOAD = Counter(load_selected=1)
@@ -41,7 +41,7 @@ def load(mx):
     """Loads the track with a title, and checks that it is the one that loaded."""
 
     def load_title(title, deck=1):
-        mx.deck(deck).load(path_of(title))
+        mx.deck(deck).load(file_name_of(title))
         assert mx.deck(deck).duration == TRACKS[title], f"wrong track for {title!r}"
 
     return load_title
@@ -59,7 +59,7 @@ def test_every_track_in_shuffled_order(mx, calls):
         row_was_known = mx.deck(1)._track_loader._library.row is not None
         calls.clear()
         try:
-            mx.deck(1).load(path_of(title))
+            mx.deck(1).load(file_name_of(title))
         except SystemExit as error:
             failures.append(f"{title!r}: {error}")
             continue
@@ -135,15 +135,13 @@ def test_restores_ascending_order(mx, load):
     assert sorting._readings.is_descending is False
 
 
-def test_file_outside_the_library(mx, tmp_path):
-    with pytest.raises(LoadError, match="Not a track in your Mixxx library"):
-        mx.deck(1).load(tmp_path / "missing.wav")
+def test_file_name_not_in_the_library(mx):
+    with pytest.raises(LoadError, match="No track in your Mixxx library"):
+        mx.deck(1).load("missing.wav")
     assert mx.deck(1).is_loaded is False
 
 
-def test_path_spelling(mx):
-    path = str(path_of("apple")).replace("\\", "/").upper()
-
-    mx.deck(1).load(path)
+def test_file_name_case(mx):
+    mx.deck(1).load(file_name_of("apple").upper())
 
     assert mx.deck(1).duration == TRACKS["apple"]

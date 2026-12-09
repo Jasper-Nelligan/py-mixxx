@@ -8,7 +8,7 @@ from .helpers import (
     DEFAULT_CROSSFADER,
     DEFAULT_SIDES,
     SETTLE,
-    path_of,
+    file_name_of,
     play,
     wait_until,
 )
@@ -86,7 +86,7 @@ def test_main_volume(mx):
 
 
 def test_main_level(mx):
-    mx.deck(1).load(path_of("apple"))
+    mx.deck(1).load(file_name_of("apple"))
     play(mx, 1)
     wait_until(mx, lambda: mx.mixer.level > 0, "the main level meter to move")
     assert mx.mixer.is_clipping in (True, False)

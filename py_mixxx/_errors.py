@@ -12,8 +12,9 @@ class MixxxNotReadyError(PyMixxxError, ConnectionError):
 class LoadError(PyMixxxError, RuntimeError):
     """A track couldn't be loaded onto a deck.
 
-    Raised by Deck.load() when the file isn't in your Mixxx library, the
-    library can't be read, or the track can't be found or loaded.
+    Raised by Deck.load() when no track in your Mixxx library has the file
+    name, more than one does, the library can't be read, or the track can't
+    be found or loaded.
     """
 
 

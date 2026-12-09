@@ -32,8 +32,8 @@ class FakeLoader:
         self.read_tracks = read_tracks
         self.loaded = []
 
-    def load_path(self, deck, path):
-        self.loaded.append((deck, path))
+    def load_file_name(self, deck, file_name):
+        self.loaded.append((deck, file_name))
 
 
 EFFECTS = ("echo", "reverb")
@@ -161,8 +161,8 @@ def test_decks_share_one_loader(mx):
 
 
 def test_deck_load_uses_the_loader(mx, tmp_path):
-    mx.deck(2).load(tmp_path / "b.mp3")
-    assert mx.deck(2)._track_loader.loaded == [(mx.deck(2), tmp_path / "b.mp3")]
+    mx.deck(2).load("b.mp3")
+    assert mx.deck(2)._track_loader.loaded == [(mx.deck(2), "b.mp3")]
 
 
 def test_loader_reads_the_library_as_it_is_now(mx, library, tmp_path):

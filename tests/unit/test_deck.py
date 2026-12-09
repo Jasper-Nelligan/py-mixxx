@@ -93,8 +93,8 @@ def test_load_selected_returns_the_duration(deck):
 
 def test_load_loads_through_the_loader_and_returns_the_duration(mixxx):
     class FakeLoader:
-        def load_path(self, deck, path):
-            self.loaded = path
+        def load_file_name(self, deck, file_name):
+            self.loaded = file_name
             deck._load_selected()
 
     loader = FakeLoader()
