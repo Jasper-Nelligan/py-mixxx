@@ -95,7 +95,8 @@ class Deck(
     _commands = CommandSet(**combine("Deck", _FEATURES, "COMMANDS"))
     _readings = ReadingSet(**combine("Deck", _FEATURES, "READINGS"))
 
-    def __init__(self, connection, deck=None, effect_names=()):
+    def __init__(self, connection, deck=None, effect_names=(), track_loader=None):
         super().__init__(connection, deck)
+        self._track_loader = track_loader  # shared by all decks: one library
         self._held_rolls = []  # loop roll lengths in beats, in the order held
         self._effect_names = tuple(effect_names)  # Mixxx's effect list, in order

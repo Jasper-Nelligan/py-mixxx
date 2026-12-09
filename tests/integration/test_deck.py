@@ -14,7 +14,7 @@ DURATION = TRACKS[TITLE]
 @pytest.fixture
 def deck(mx):
     """Deck 1, with a track loaded."""
-    mx.load_track(1, path_of(TITLE))
+    mx.deck(1).load(path_of(TITLE))
     return mx.deck(1)
 
 
@@ -63,7 +63,7 @@ def test_seek(mx, deck):
 
 @pytest.mark.parametrize("number", DECKS)
 def test_decks_are_independent(mx, number):
-    mx.load_track(number, path_of(TITLE))
+    mx.deck(number).load(path_of(TITLE))
     assert mx.deck(number).duration == DURATION
     play(mx, number)
 
@@ -73,13 +73,13 @@ def test_decks_are_independent(mx, number):
         assert mx.deck(other).is_loaded is False
 
 
-def test_load_loads_the_selected_track(mx, deck):
-    assert mx.deck(2).load() == DURATION
+def test_load_returns_the_duration(mx):
+    assert mx.deck(2).load(path_of(TITLE)) == DURATION
     assert mx.deck(2).duration == DURATION
 
 
 def test_sync_lock(mx, deck):
-    mx.load_track(2, path_of("banana"))
+    mx.deck(2).load(path_of("banana"))
     other = mx.deck(2)
     assert deck.is_sync_locked is False
 
@@ -104,7 +104,7 @@ def test_bpm(mx, deck):
 
 
 def test_beat_sync_lines_up_beats(mx, deck):
-    mx.load_track(2, path_of("banana"))
+    mx.deck(2).load(path_of("banana"))
     other = mx.deck(2)
     deck.quantize()
     wait_until(mx, lambda: deck.is_quantized, "quantize to turn on")
@@ -198,7 +198,7 @@ def test_key_lock(mx, deck):
 def test_reset_key_after_sync_key(mx, deck):
     # The test tracks are click tracks without key tags, so either deck may have
     # no key, and syncing may change nothing. Resetting must still match the file.
-    mx.load_track(2, path_of("banana"))
+    mx.deck(2).load(path_of("banana"))
     deck.sync_key()
     deck.reset_key()
     wait_until(

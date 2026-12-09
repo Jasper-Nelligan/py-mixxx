@@ -1,10 +1,11 @@
 import itertools
+import sqlite3
 from unittest.mock import Mock
 
 import pytest
 
 from py_mixxx._deck_track_loader import DeckTrackLoader
-from py_mixxx._errors import LoadError
+from py_mixxx._errors import LoadError, TracksError
 from py_mixxx._tracks import Track
 
 UNIQUE = (30, 40, 50, 60)
@@ -41,7 +42,7 @@ class FakeMixxx:
         if self.row is not None:
             self.row += rows
 
-    def load_selected(self):
+    def _load_selected(self):
         self.loads += 1
         if self.selected is None or self.loads == self.failing_load:
             return None
@@ -54,7 +55,8 @@ def make_tracks(durations):
 
 def make(durations, selected=0, mixxx_durations=None):
     mixxx = FakeMixxx(mixxx_durations or durations, selected)
-    return mixxx, DeckTrackLoader(make_tracks(durations), mixxx, mixxx, mixxx)
+    tracks = make_tracks(durations)
+    return mixxx, DeckTrackLoader(tracks, mixxx, mixxx, mixxx, lambda: tracks)
 
 
 @pytest.mark.parametrize("durations", [(30,), DUPLICATES], ids=str)
@@ -132,7 +134,7 @@ def test_interruption_forgets_the_row():
     mixxx, loader = make(UNIQUE)
     loader.load(mixxx, 1)
 
-    mixxx.load_selected = Mock(side_effect=KeyboardInterrupt)
+    mixxx._load_selected = Mock(side_effect=KeyboardInterrupt)
     with pytest.raises(KeyboardInterrupt):
         loader.load(mixxx, 2)
     assert mixxx.row is None
@@ -150,3 +152,55 @@ def test_set_tracks_forgets_the_row_if_changed():
     mixxx.row = 2
     loader.set_tracks(make_tracks(DUPLICATES))
     assert mixxx.row is None
+
+
+# -- loading by path --------------------------------------------------------------
+
+
+def make_library(tmp_path, durations):
+    """A loader whose library is the returned list, read again on each load."""
+    library = [
+        Track(i, i, f"Track {i}", "", float(d), str(tmp_path / f"{i}.mp3"))
+        for i, d in enumerate(durations)
+    ]
+    mixxx = FakeMixxx(durations)
+    loader = DeckTrackLoader([], mixxx, mixxx, mixxx, lambda: list(library))
+    return mixxx, loader, library
+
+
+def test_load_path(tmp_path):
+    mixxx, loader, _ = make_library(tmp_path, UNIQUE)
+    loader.load_path(mixxx, tmp_path / "2.mp3")
+    assert mixxx.selected == 2
+
+
+def test_load_path_with_another_spelling(tmp_path):
+    mixxx, loader, _ = make_library(tmp_path, UNIQUE)
+    loader.load_path(mixxx, str(tmp_path / "x" / ".." / "1.mp3").upper())
+    assert mixxx.selected == 1
+
+
+def test_load_path_sees_a_track_added_since_the_last_load(tmp_path):
+    mixxx, loader, library = make_library(tmp_path, (30, 40))
+    loader.load_path(mixxx, tmp_path / "0.mp3")
+    mixxx.durations = (30, 40, 50)
+    library.append(Track(2, 2, "Track 2", "", 50.0, str(tmp_path / "2.mp3")))
+
+    loader.load_path(mixxx, tmp_path / "2.mp3")
+
+    assert mixxx.selected == 2
+
+
+def test_load_path_not_in_the_library(tmp_path):
+    mixxx, loader, _ = make_library(tmp_path, UNIQUE)
+    with pytest.raises(LoadError, match="Not a track in your Mixxx library"):
+        loader.load_path(mixxx, tmp_path / "missing.mp3")
+    assert mixxx.loads == 0
+
+
+@pytest.mark.parametrize("error", [sqlite3.Error("locked"), TracksError("no ICU")])
+def test_load_path_when_the_library_cannot_be_read(error):
+    mixxx = FakeMixxx(UNIQUE)
+    loader = DeckTrackLoader([], mixxx, mixxx, mixxx, Mock(side_effect=error))
+    with pytest.raises(LoadError, match=f"Could not read your Mixxx library: {error}"):
+        loader.load_path(mixxx, "song.mp3")

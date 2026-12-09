@@ -1,6 +1,5 @@
 import sqlite3
 import sys
-from pathlib import Path
 
 from . import _config as config, _generate_mapping as generate_mapping
 from ._commands import Deck, Library, Mixer, Recording, SearchBox, Sorting
@@ -9,7 +8,7 @@ from ._console import redText, yellowText
 from ._protocol import DECKS
 from ._deck_track_loader import DeckTrackLoader
 from ._effects import read_effect_names
-from ._errors import LoadError, MixxxNotReadyError, TracksError
+from ._errors import MixxxNotReadyError, TracksError
 from ._tracks import read_all_tracks
 
 
@@ -32,8 +31,9 @@ class PyMixxx:
         from py_mixxx import PyMixxx
 
         with PyMixxx() as mx:
-            mx.load_track(1, r"C:\Music\song.mp3")
-            mx.deck(1).play()
+            deck = mx.deck(1)
+            deck.load(r"C:\Music\song.mp3")
+            deck.play()
 
         # With a custom settings directory:
         with PyMixxx(r"D:\Mixxx") as mx:
@@ -79,9 +79,12 @@ class PyMixxx:
             generate_mapping.install(directory)  # exits the script if mapping changed
         except OSError as error:
             _exit(error, f"Could not install the mapping in {directory}")
-        self._directory = directory
 
-        self._tracks = self._read_tracks()
+        # Read now, so a library that can't be read is reported at the start.
+        try:
+            tracks = read_all_tracks(directory)
+        except (sqlite3.Error, TracksError) as error:
+            _exit(error, f"Could not read the tracks in {directory}")
         effect_names = read_effect_names(directory)
 
         try:
@@ -90,18 +93,19 @@ class PyMixxx:
             _exit(error, warning=True)
         except OSError as error:
             _exit(error)
-        self._decks = {
-            deck: Deck(self._connection, deck, effect_names) for deck in DECKS
-        }
-        self._library = Library(self._connection)
-        self._mixer = Mixer(self._connection)
-        self._recording = Recording(self._connection)
-        self._track_loader = DeckTrackLoader(
-            self._tracks,
-            self._library,
+        track_loader = DeckTrackLoader(
+            tracks,
+            Library(self._connection),
             SearchBox(self._connection),
             Sorting(self._connection),
+            lambda: read_all_tracks(directory),
         )
+        self._decks = {
+            deck: Deck(self._connection, deck, effect_names, track_loader)
+            for deck in DECKS
+        }
+        self._mixer = Mixer(self._connection)
+        self._recording = Recording(self._connection)
 
     def __enter__(self):
         return self
@@ -113,12 +117,6 @@ class PyMixxx:
                 deck.end_roll()
         finally:
             self._connection.close()
-
-    def _read_tracks(self):
-        try:
-            return read_all_tracks(self._directory)
-        except (sqlite3.Error, TracksError) as error:
-            _exit(error, f"Could not read the tracks in {self._directory}")
 
     def deck(self, number):
         """Return the Deck with this number.
@@ -152,41 +150,3 @@ class PyMixxx:
             in a variable: recording = mx.recording.
         """
         return self._recording
-
-    def load_track(self, deck, path):
-        r"""Load a library track onto a deck, replacing its track.
-
-        Reads your track library again each time, so changes from a Mixxx library
-        scan are picked up without restarting your script. Shows the main Tracks
-        view in Mixxx and empties the search box. Don't change the selection in
-        Mixxx while the script is running.
-
-        Args:
-            deck: The deck number, 1 to 4.
-            path: The track's file. For a path with backslashes, add r before
-                the opening quote: r"C:\Music\song.mp3". Forward slashes also
-                work: "C:/Music/song.mp3".
-
-        Raises:
-            ValueError: The deck number isn't 1 to 4.
-
-        Exits the script with an error message if:
-            - the file isn't in your library
-            - the track library can't be read or the track can't be loaded
-            - the deck can't be stopped or emptied
-            - Mixxx doesn't confirm that the library is sorted by title
-        """
-        target = self.deck(deck)
-        print("py-mixxx: Loading tracks...", file=sys.stderr, flush=True)
-        self._tracks = self._read_tracks()
-        self._track_loader.set_tracks(self._tracks)
-
-        wanted = Path(path).resolve()
-        for track in self._tracks:
-            if Path(track.location).resolve() == wanted:
-                try:
-                    self._track_loader.load(target, track.index)
-                except (LoadError, TimeoutError) as error:
-                    _exit(error)
-                return
-        _exit(wanted, "Not a track in your Mixxx library")

@@ -1,12 +1,11 @@
 import sqlite3
-from dataclasses import replace
 from unittest.mock import Mock
 
 import pytest
 
 from py_mixxx import PyMixxx, _client as client
 from py_mixxx._commands import Mixer, Recording
-from py_mixxx._errors import LoadError, MixxxNotReadyError, TracksError
+from py_mixxx._errors import MixxxNotReadyError, TracksError
 from py_mixxx._tracks import Track
 
 
@@ -28,18 +27,13 @@ class FakeConnection:
 
 
 class FakeLoader:
-    def __init__(self, tracks, *groups):
+    def __init__(self, tracks, library, search_box, sorting, read_tracks):
         self.tracks = tracks
+        self.read_tracks = read_tracks
         self.loaded = []
-        self.error = None
 
-    def set_tracks(self, tracks):
-        self.tracks = tracks
-
-    def load(self, deck, index):
-        if self.error:
-            raise self.error
-        self.loaded.append((deck, self.tracks[index].title))
+    def load_path(self, deck, path):
+        self.loaded.append((deck, path))
 
 
 EFFECTS = ("echo", "reverb")
@@ -132,11 +126,6 @@ def test_invalid_deck(mx, number):
         mx.deck(number)
 
 
-def test_invalid_deck_is_reported_before_a_missing_track(mx, tmp_path):
-    with pytest.raises(ValueError, match="deck must be one of"):
-        mx.load_track(5, tmp_path / "missing.mp3")
-
-
 
 # -- crossfader -------------------------------------------------------------------
 
@@ -165,32 +154,18 @@ def test_recording(mx):
 # -- loading ----------------------------------------------------------------------
 
 
-def test_load_track(mx, tmp_path):
-    mx.load_track(2, tmp_path / "b.mp3")
-    assert mx._track_loader.loaded == [(mx.deck(2), "b")]
+def test_decks_share_one_loader(mx):
+    loaders = {id(mx.deck(n)._track_loader) for n in (1, 2, 3, 4)}
+    assert len(loaders) == 1
+    assert mx.deck(1)._track_loader.tracks[0].title == "b"
 
 
-def test_load_track_sees_a_track_added_since_starting(mx, library, tmp_path):
-    library.insert(0, Track(0, 2, "a", "", 20.0, str(tmp_path / "a.mp3")))
-    library[1] = replace(library[1], index=1)
-    mx.load_track(2, tmp_path / "a.mp3")
-    assert mx._track_loader.loaded == [(mx.deck(2), "a")]
+def test_deck_load_uses_the_loader(mx, tmp_path):
+    mx.deck(2).load(tmp_path / "b.mp3")
+    assert mx.deck(2)._track_loader.loaded == [(mx.deck(2), tmp_path / "b.mp3")]
 
 
-def test_load_track_not_in_the_library(mx, tmp_path):
-    with pytest.raises(SystemExit, match="Not a track in your Mixxx library"):
-        mx.load_track(1, tmp_path / "missing.mp3")
-
-
-@pytest.mark.parametrize("error", [LoadError("bad order"), TimeoutError("too slow")])
-def test_load_errors_exit(mx, tmp_path, error):
-    mx._track_loader.error = error
-    with pytest.raises(SystemExit, match=str(error)):
-        mx.load_track(1, tmp_path / "b.mp3")
-
-
-def test_load_track_exits_if_the_library_cannot_be_read(mx, tmp_path, monkeypatch):
-    locked = Mock(side_effect=sqlite3.Error("locked"))
-    monkeypatch.setattr(client, "read_all_tracks", locked)
-    with pytest.raises(SystemExit, match="locked"):
-        mx.load_track(1, tmp_path / "b.mp3")
+def test_loader_reads_the_library_as_it_is_now(mx, library, tmp_path):
+    library.append(Track(1, 2, "c", "", 20.0, str(tmp_path / "c.mp3")))
+    titles = [track.title for track in mx.deck(1)._track_loader.read_tracks()]
+    assert titles == ["b", "c"]

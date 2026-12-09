@@ -1,3 +1,4 @@
+import sys
 import time
 
 from ..._controls import Reading, Trigger
@@ -29,36 +30,39 @@ class Loading:
         # A previous script may have only just used the deck.
         self._last_eject = self._last_load = time.monotonic()
 
-    def load(self, timeout=10.0):
-        """Load the track selected in Mixxx and return its length.
+    def load(self, path):
+        r"""Load a track from your Mixxx library onto the deck, replacing its track.
 
-        Stops and empties the deck first.
+        Stops and empties the deck first. Reads your track library again each
+        time, so changes from a Mixxx library scan are picked up without
+        restarting your script. Shows the main Tracks view in Mixxx, empties
+        the search box and sorts the tracks by title. Other tracks may briefly
+        appear on the deck while it finds yours. Don't change the selection in
+        Mixxx while the script is running.
 
         Args:
-            timeout: Seconds to wait for the track to load.
+            path: The track's file. For a path with backslashes, add r before
+                the opening quote: r"C:\Music\song.mp3". Forward slashes also
+                work: "C:/Music/song.mp3".
 
         Returns:
             The track's length in seconds.
 
         Raises:
-            TimeoutError: Nothing loads, or the deck can't be stopped or emptied.
+            LoadError: The file isn't in your library, the library can't be
+                read, or the track can't be found or loaded.
+            TimeoutError: The deck can't be stopped or emptied, or Mixxx
+                doesn't confirm that the library is sorted by title.
         """
-        duration = self.load_selected(timeout)
-        if duration is None:
-            raise TimeoutError(f"timed out waiting for deck {self._deck} to load")
-        return duration
+        print("py-mixxx: Loading tracks...", file=sys.stderr, flush=True)
+        self._track_loader.load_path(self, path)
+        return self.duration
 
-    def load_selected(self, timeout=10.0):
-        """Like load(), but returns None if nothing loads.
+    def _load_selected(self, timeout=10.0):
+        """Load the track selected in Mixxx, and return its length.
 
-        Args:
-            timeout: Seconds to wait for the track to load.
-
-        Returns:
-            The track's length in seconds, or None if nothing loads.
-
-        Raises:
-            TimeoutError: The deck can't be stopped or emptied.
+        Stops and empties the deck first. Returns None if nothing loads within
+        the timeout. Raises TimeoutError if the deck can't be stopped or emptied.
         """
         self._empty()
         _wait_out_double_tap(self._last_load)

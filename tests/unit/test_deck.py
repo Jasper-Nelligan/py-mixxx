@@ -87,26 +87,37 @@ def deck(mixxx):
 # -- loading ----------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("method", ["load", "load_selected"])
-def test_load_returns_the_duration(deck, method):
-    assert getattr(deck, method)() == 100
+def test_load_selected_returns_the_duration(deck):
+    assert deck._load_selected() == 100
+
+
+def test_load_loads_through_the_loader_and_returns_the_duration(mixxx):
+    class FakeLoader:
+        def load_path(self, deck, path):
+            self.loaded = path
+            deck._load_selected()
+
+    loader = FakeLoader()
+    deck = Deck(mixxx, 1, track_loader=loader)
+    assert deck.load("song.mp3") == 100
+    assert loader.loaded == "song.mp3"
 
 
 def test_empty_deck_is_not_ejected(mixxx, deck):
-    deck.load()
+    deck._load_selected()
     assert mixxx.commands == ["load"]
 
 
 def test_playing_deck_is_stopped_and_ejected_first(mixxx, deck):
     mixxx.report(loaded=True, playing=True)
-    deck.load()
+    deck._load_selected()
     assert mixxx.commands == ["pause", "eject", "load"]
 
 
 def test_commands_are_never_a_double_tap(mixxx, deck):
     mixxx.report(loaded=True)
     for _ in range(3):
-        deck.load()
+        deck._load_selected()
     for command in ("eject", "load"):
         # A previous script may have used the deck just before the start.
         times = [START, *mixxx.times(command)]
@@ -115,15 +126,9 @@ def test_commands_are_never_a_double_tap(mixxx, deck):
         assert min(gaps) >= GAP - 0.001
 
 
-def test_load_times_out(mixxx, deck):
-    mixxx.ignored.add("load")
-    with pytest.raises(TimeoutError, match="deck 1 to load"):
-        deck.load(timeout=0.1)
-
-
 def test_load_selected_gives_none_if_nothing_loads(mixxx, deck):
     mixxx.ignored.add("load")
-    assert deck.load_selected(timeout=0.1) is None
+    assert deck._load_selected(timeout=0.1) is None
 
 
 @pytest.mark.parametrize(
@@ -133,7 +138,7 @@ def test_deck_that_cannot_be_emptied(mixxx, deck, ignored, what):
     mixxx.report(loaded=True, playing=True)
     mixxx.ignored.add(ignored)
     with pytest.raises(TimeoutError, match=what):
-        deck.load_selected()
+        deck._load_selected()
     assert "load" not in mixxx.commands
 
 

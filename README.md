@@ -63,8 +63,9 @@ This script loads a track onto deck 1 and starts playing it:
 from py_mixxx import PyMixxx
 
 with PyMixxx() as mx:
-    mx.load_track(1, r"C:\Music\song.mp3")
-    mx.deck(1).play()
+    deck = mx.deck(1)
+    deck.load(r"C:\Music\song.mp3")
+    deck.play()
 ```
 
 Replace the file path with a track that is in your Mixxx library. If you use a [different settings directory](#3-add-the-mapping-to-mixxx), pass its path to `PyMixxx`.
@@ -72,7 +73,7 @@ Replace the file path with a track that is in your Mixxx library. If you use a [
 > [!IMPORTANT]
 > **Don't change the selection or sort order in Mixxx while your script is running.**
 >
-> `load_track` shows the main **Tracks** view, sorts it alphabetically, and steps to your track using MIDI next/previous signals on a precomputed index. Other tracks may briefly appear on the deck while it locates the selected row.
+> `deck.load()` shows the main **Tracks** view, sorts it alphabetically, and steps to your track using MIDI next/previous signals on a precomputed index. Other tracks may briefly appear on the deck while it locates the selected row.
 
 ## Contributing
 

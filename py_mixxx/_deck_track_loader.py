@@ -5,21 +5,38 @@ Mixxx doesn't report which row is selected, so the row is remembered between loa
 When it's unknown, it is worked out by loading tracks and comparing their durations.
 """
 
-from ._errors import LoadError
+import sqlite3
+from pathlib import Path
+
+from ._errors import LoadError, TracksError
 
 
 class DeckTrackLoader:
-    def __init__(self, tracks, library, search_box, sorting):
+    def __init__(self, tracks, library, search_box, sorting, read_tracks):
         self._tracks = tracks
         self._library = library
         self._search_box = search_box
         self._sorting = sorting
+        self._read_tracks = read_tracks  # gives the library's tracks as they are now
 
     def set_tracks(self, tracks):
         """Replace the tracks, forgetting the selected row if they have changed."""
         if tracks != self._tracks:
             self._tracks = tracks
             self._library.row = None
+
+    def load_path(self, deck, path):
+        """Load the track whose file is at path, reading the library again first."""
+        try:
+            self.set_tracks(self._read_tracks())
+        except (sqlite3.Error, TracksError) as error:
+            raise LoadError(f"Could not read your Mixxx library: {error}") from error
+        wanted = Path(path).resolve()
+        for track in self._tracks:
+            if Path(track.location).resolve() == wanted:
+                self.load(deck, track.index)
+                return
+        raise LoadError(f"Not a track in your Mixxx library: {wanted}")
 
     def load(self, deck, index):
         if not self._tracks:
@@ -43,7 +60,7 @@ class DeckTrackLoader:
                     self._library.row = index
                     return
             self._library.move(index - row)  # both are in the list: can't wrap
-            if deck.load_selected() == target.reported_duration:
+            if deck._load_selected() == target.reported_duration:
                 self._library.row = index
                 return
 
@@ -54,12 +71,12 @@ class DeckTrackLoader:
 
     def _find_row(self, deck):
         """Return the selected row, whose track is left loaded on the deck."""
-        duration = deck.load_selected()
+        duration = deck._load_selected()
 
         if duration is None:
             # With nothing selected, moving down selects the first row.
             self._library.move(1)
-            duration = deck.load_selected()
+            duration = deck._load_selected()
             if duration is None:
                 raise LoadError(
                     "Could not load tracks. Please make sure tracks exist in your "
@@ -73,7 +90,7 @@ class DeckTrackLoader:
         for step in range(count):
             if step > 0:
                 self._library.move(1)
-                duration = deck.load_selected()
+                duration = deck._load_selected()
                 if duration is None:
                     raise LoadError("Track failed to load")
 

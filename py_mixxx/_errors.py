@@ -1,4 +1,4 @@
-"""Custom internal errors for py-mixxx"""
+"""Errors for py-mixxx. LoadError is public; the rest are internal."""
 
 
 class PyMixxxError(Exception):
@@ -10,7 +10,11 @@ class MixxxNotReadyError(PyMixxxError, ConnectionError):
 
 
 class LoadError(PyMixxxError, RuntimeError):
-    """A track could not be loaded by its index."""
+    """A track couldn't be loaded onto a deck.
+
+    Raised by Deck.load() when the file isn't in your Mixxx library, the
+    library can't be read, or the track can't be found or loaded.
+    """
 
 
 class TracksError(PyMixxxError, RuntimeError):

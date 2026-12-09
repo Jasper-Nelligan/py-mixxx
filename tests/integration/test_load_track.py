@@ -6,6 +6,7 @@ from dataclasses import replace
 
 import pytest
 
+from py_mixxx import LoadError
 from py_mixxx._commands import Deck
 from py_mixxx._deck_track_loader import DeckTrackLoader
 
@@ -20,7 +21,7 @@ ONE_LOAD = Counter(load_selected=1)
 def calls(monkeypatch):
     """Counts the attempts to load, and the searches for the selected row."""
     counts = Counter()
-    load_selected, find_row = Deck.load_selected, DeckTrackLoader._find_row
+    load_selected, find_row = Deck._load_selected, DeckTrackLoader._find_row
 
     def counted_load_selected(self, *args, **kwargs):
         counts["load_selected"] += 1
@@ -30,7 +31,7 @@ def calls(monkeypatch):
         counts["find_row"] += 1
         return find_row(self, *args, **kwargs)
 
-    monkeypatch.setattr(Deck, "load_selected", counted_load_selected)
+    monkeypatch.setattr(Deck, "_load_selected", counted_load_selected)
     monkeypatch.setattr(DeckTrackLoader, "_find_row", counted_find_row)
     return counts
 
@@ -40,7 +41,7 @@ def load(mx):
     """Loads the track with a title, and checks that it is the one that loaded."""
 
     def load_title(title, deck=1):
-        mx.load_track(deck, path_of(title))
+        mx.deck(deck).load(path_of(title))
         assert mx.deck(deck).duration == TRACKS[title], f"wrong track for {title!r}"
 
     return load_title
@@ -55,10 +56,10 @@ def test_every_track_in_shuffled_order(mx, calls):
 
     failures = []
     for i, title in enumerate(titles):
-        row_was_known = mx._library.row is not None
+        row_was_known = mx.deck(1)._track_loader._library.row is not None
         calls.clear()
         try:
-            mx.load_track(1, path_of(title))
+            mx.deck(1).load(path_of(title))
         except SystemExit as error:
             failures.append(f"{title!r}: {error}")
             continue
@@ -114,18 +115,18 @@ def test_loading_leaves_another_deck_playing(mx, load):
 def test_library_has_changed_since_the_script_started(mx, load):
     load("mango")
     # What Python would have if "apple" had been added to Mixxx after it started.
-    others = [track for track in mx._tracks if track.title != "apple"]
+    loader = mx.deck(1)._track_loader
+    others = [track for track in loader._tracks if track.title != "apple"]
     old = [replace(track, index=i) for i, track in enumerate(others)]
-    mx._tracks = old
-    mx._track_loader.set_tracks(old)
-    mx._library.row = next(track.index for track in old if track.title == "mango")
+    loader.set_tracks(old)
+    loader._library.row = next(track.index for track in old if track.title == "mango")
 
     load("apple")
 
 
 def test_restores_ascending_order(mx, load):
     load("mango")
-    sorting = mx._track_loader._sorting
+    sorting = mx.deck(1)._track_loader._sorting
     sorting._commands.descending.on()
     wait_until(mx, lambda: sorting._readings.is_descending, "Mixxx to sort descending")
 
@@ -135,14 +136,14 @@ def test_restores_ascending_order(mx, load):
 
 
 def test_file_outside_the_library(mx, tmp_path):
-    with pytest.raises(SystemExit, match="Not a track in your Mixxx library"):
-        mx.load_track(1, tmp_path / "missing.wav")
+    with pytest.raises(LoadError, match="Not a track in your Mixxx library"):
+        mx.deck(1).load(tmp_path / "missing.wav")
     assert mx.deck(1).is_loaded is False
 
 
 def test_path_spelling(mx):
     path = str(path_of("apple")).replace("\\", "/").upper()
 
-    mx.load_track(1, path)
+    mx.deck(1).load(path)
 
     assert mx.deck(1).duration == TRACKS["apple"]

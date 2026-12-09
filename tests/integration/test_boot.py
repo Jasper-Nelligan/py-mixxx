@@ -13,5 +13,5 @@ def test_connecting_waits_for_mixxx_to_load(profile):
 
 def test_track_loads_straight_after_booting(profile):
     with PyMixxx(profile) as mx:
-        mx.load_track(1, path_of("apple"))
+        mx.deck(1).load(path_of("apple"))
         assert mx.deck(1).duration == TRACKS["apple"]
