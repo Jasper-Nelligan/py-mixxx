@@ -13,13 +13,14 @@ class Beats:
     """Deck methods for where the deck is relative to its beats."""
 
     @property
-    def is_on_beat(self):
+    def _is_on_beat(self):
         """Whether the deck is at a beat, playing forward or in reverse.
 
         Turns on at each beat and stays on for the first 20% of the gap to the
         next one. It can turn off early if the playback direction changes, and
         short loops shorten it. Needs a track with a beatgrid. Arrives over
-        MIDI, so it lags the audio a little.
+        MIDI, so it lags the audio a little. Private because a single reading
+        is too brief to use on its own; wait_beat is built on it.
 
         Returns:
             True or False. None if unknown.
@@ -79,7 +80,7 @@ class Beats:
 
         def reached():
             nonlocal seen_off
-            if self.is_on_beat:
+            if self._is_on_beat:
                 return seen_off
             seen_off = True
             return False

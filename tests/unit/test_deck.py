@@ -1093,7 +1093,7 @@ def test_is_on_beat(value):
     connection = Recorder()
     if value is not None:
         connection.state[Deck._readings.is_on_beat, 1] = value
-    assert Deck(connection, 1).is_on_beat is value
+    assert Deck(connection, 1)._is_on_beat is value
 
 
 def loaded_deck(connection, number, distance):
