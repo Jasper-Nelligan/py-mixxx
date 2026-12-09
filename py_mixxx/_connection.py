@@ -8,6 +8,7 @@ import mido
 
 from ._commands import ALL_GROUPS
 from ._controls import Reading
+from ._errors import MixxxNotReadyError
 from ._midi_input import MidiInput
 from ._protocol import (
     COMMAND_CHANNEL,
@@ -107,9 +108,7 @@ class Connection:
         try:
             self.wait(predicate, timeout, "Mixxx")
         except TimeoutError:
-            error = ConnectionError(message)
-            error.is_warning = True  # shown in yellow
-            raise error from None
+            raise MixxxNotReadyError(message) from None
 
     def close(self):
         self._in.close()

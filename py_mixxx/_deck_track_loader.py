@@ -5,9 +5,7 @@ Mixxx doesn't report which row is selected, so the row is remembered between loa
 When it's unknown, it is worked out by loading tracks and comparing their durations.
 """
 
-
-class LoadError(RuntimeError):
-    """A track could not be loaded by its index."""
+from ._errors import LoadError
 
 
 class DeckTrackLoader:

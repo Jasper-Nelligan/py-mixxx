@@ -6,6 +6,7 @@ import pytest
 from py_mixxx import _connection as connection_module
 from py_mixxx._commands import Deck, Mixer
 from py_mixxx._connection import Connection
+from py_mixxx._errors import MixxxNotReadyError
 from py_mixxx._protocol import (
     COMMAND_CHANNEL,
     DECKS,
@@ -146,9 +147,8 @@ def test_silent_mixxx(midi, monkeypatch):
 
     midi.reply = None
     monkeypatch.setattr(Connection, "wait", time_out)
-    with pytest.raises(ConnectionError, match="Mixxx did not answer") as caught:
+    with pytest.raises(MixxxNotReadyError, match="Mixxx did not answer"):
         Connection()
-    assert caught.value.is_warning
     assert [port.closed for port in midi.ports] == [True, True]
 
 
@@ -174,9 +174,8 @@ def test_waits_while_mixxx_is_loading(midi, monkeypatch):
 def test_mixxx_never_finishes_loading(midi, monkeypatch):
     monkeypatch.setattr(connection_module, "_LOADING_TIMEOUT", 0.1)
     midi.reply = LOADING_NOTE
-    with pytest.raises(ConnectionError, match="did not finish loading") as caught:
+    with pytest.raises(MixxxNotReadyError, match="did not finish loading"):
         Connection()
-    assert caught.value.is_warning
     assert [port.closed for port in midi.ports] == [True, True]
 
 

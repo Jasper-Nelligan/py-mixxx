@@ -8,6 +8,7 @@ from contextlib import closing, contextmanager
 from dataclasses import dataclass
 
 from ._console import yellowText
+from ._errors import TracksError
 from ._protocol import MAX_INTEGER
 
 # The same filter as the Tracks view: no hidden or missing tracks.
@@ -20,10 +21,6 @@ WHERE library.mixxx_deleted = 0 AND track_locations.fs_deleted = 0
 """
 
 _UCOL_SECONDARY = 1  # ICU strength that compares accents but not case
-
-
-class TracksError(RuntimeError):
-    """The tracks could not be sorted."""
 
 
 @dataclass(frozen=True)

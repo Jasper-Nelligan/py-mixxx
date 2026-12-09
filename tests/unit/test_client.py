@@ -6,8 +6,8 @@ import pytest
 
 from py_mixxx import PyMixxx, _client as client
 from py_mixxx._commands import Recording
-from py_mixxx._deck_track_loader import LoadError
-from py_mixxx._tracks import Track, TracksError
+from py_mixxx._errors import LoadError, MixxxNotReadyError, TracksError
+from py_mixxx._tracks import Track
 
 
 class FakeConnection:
@@ -82,12 +82,26 @@ def test_missing_settings_directory(tmp_path):
         (client, "read_all_tracks", sqlite3.Error("x"), "Could not read the tracks"),
         (client, "read_all_tracks", TracksError("no ICU"), "no ICU"),
         (client, "Connection", ConnectionError("no port"), "no port"),
+        (client, "Connection", MixxxNotReadyError("no answer"), "no answer"),
     ],
 )
 def test_startup_errors_exit(settings, monkeypatch, target, name, error, message):
     monkeypatch.setattr(target, name, Mock(side_effect=error))
     with pytest.raises(SystemExit, match=message):
         PyMixxx(settings)
+
+
+@pytest.mark.parametrize(
+    "error, style",
+    [(MixxxNotReadyError("x"), "warning"), (ConnectionError("x"), "error")],
+)
+def test_exit_style_follows_the_error_class(settings, monkeypatch, error, style):
+    monkeypatch.setattr(client, "yellowText", lambda text: f"warning {text}")
+    monkeypatch.setattr(client, "redText", lambda text: f"error {text}")
+    monkeypatch.setattr(client, "Connection", Mock(side_effect=error))
+    with pytest.raises(SystemExit) as caught:
+        PyMixxx(settings)
+    assert str(caught.value).startswith(style)
 
 
 def test_connection_is_closed_after_an_error(settings):

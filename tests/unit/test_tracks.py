@@ -6,7 +6,8 @@ from unittest.mock import Mock
 import pytest
 
 from py_mixxx._protocol import MAX_INTEGER
-from py_mixxx._tracks import Track, TracksError, read_all_tracks
+from py_mixxx._errors import TracksError
+from py_mixxx._tracks import Track, read_all_tracks
 
 # The order that Mixxx shows them in. "Ångström" isn't here, because where it goes
 # depends on the system's language.

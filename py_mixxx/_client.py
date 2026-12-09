@@ -7,9 +7,16 @@ from ._commands import Deck, Library, Mixer, Recording, SearchBox, Sorting
 from ._connection import Connection
 from ._console import redText, yellowText
 from ._protocol import DECKS
-from ._deck_track_loader import DeckTrackLoader, LoadError
+from ._deck_track_loader import DeckTrackLoader
 from ._effects import read_effect_names
-from ._tracks import TracksError, read_all_tracks
+from ._errors import LoadError, PyMixxxWarning, TracksError
+from ._tracks import read_all_tracks
+
+
+def _exit(error, context=None):
+    color = yellowText if isinstance(error, PyMixxxWarning) else redText
+    message = error if context is None else f"{context}: {error}"
+    sys.exit(color(f"py-mixxx: {message}"))
 
 
 class PyMixxx:
@@ -65,16 +72,12 @@ class PyMixxx:
         try:
             directory = config.check_directory(settings_path)
         except ValueError as error:
-            sys.exit(redText(f"py-mixxx: {error}"))
+            _exit(error)
 
         try:
             generate_mapping.install(directory)  # exits the script if mapping changed
         except OSError as error:
-            sys.exit(
-                redText(
-                    f"py-mixxx: Could not install the mapping in {directory}: {error}"
-                )
-            )
+            _exit(error, f"Could not install the mapping in {directory}")
         self._directory = directory
 
         self._tracks = self._read_tracks()  # in the order of their indexes
@@ -82,9 +85,8 @@ class PyMixxx:
 
         try:
             self._connection = Connection()
-        except OSError as error:  # includes ConnectionError
-            color = yellowText if getattr(error, "is_warning", False) else redText
-            sys.exit(color(f"py-mixxx: {error}"))
+        except OSError as error:
+            _exit(error)
         self._decks = {
             deck: Deck(self._connection, deck, effect_names) for deck in DECKS
         }
@@ -113,11 +115,7 @@ class PyMixxx:
         try:
             return read_all_tracks(self._directory)
         except (sqlite3.Error, TracksError) as error:
-            sys.exit(
-                redText(
-                    f"py-mixxx: Could not read the tracks in {self._directory}: {error}"
-                )
-            )
+            _exit(error, f"Could not read the tracks in {self._directory}")
 
     def deck(self, number):
         """Return the Deck with this number.
@@ -219,7 +217,7 @@ class PyMixxx:
         try:
             self._recording.start_recording()
         except TimeoutError as error:
-            sys.exit(redText(f"py-mixxx: {error}"))
+            _exit(error)
 
     def stop_recording(self):
         """Stop recording the main mix, and finish the file.
@@ -233,7 +231,7 @@ class PyMixxx:
         try:
             self._recording.stop_recording()
         except TimeoutError as error:
-            sys.exit(redText(f"py-mixxx: {error}"))
+            _exit(error)
 
     @property
     def recording_status(self):
@@ -290,6 +288,6 @@ class PyMixxx:
                 try:
                     self._track_loader.load(target, track.index)
                 except (LoadError, TimeoutError) as error:
-                    sys.exit(redText(f"py-mixxx: {error}"))
+                    _exit(error)
                 return
-        sys.exit(redText(f"py-mixxx: Not a track in your Mixxx library: {wanted}"))
+        _exit(wanted, "Not a track in your Mixxx library")
