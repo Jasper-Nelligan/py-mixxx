@@ -244,7 +244,10 @@ def _description():
 
 def _is_current():
     try:
-        return json.loads(_MARKER.read_text(encoding="utf-8")) == _description()
+        # Round-trip the description, as JSON turns the hotcue numbers into strings.
+        return json.loads(_MARKER.read_text(encoding="utf-8")) == json.loads(
+            json.dumps(_description())
+        )
     except (OSError, ValueError):
         return False
 
