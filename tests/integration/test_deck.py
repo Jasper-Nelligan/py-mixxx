@@ -32,7 +32,7 @@ def test_play_and_pause(mx, deck):
     time.sleep(1)
 
     assert deck.position == pytest.approx(position, abs=0.1)
-    assert deck.remaining == pytest.approx(DURATION - position, abs=0.1)
+    assert deck.time_left == pytest.approx(DURATION - position, abs=0.1)
 
 
 def test_wait_position(deck):
@@ -41,10 +41,10 @@ def test_wait_position(deck):
     assert 2 <= deck.position < 4
 
 
-def test_wait_remaining(deck):
+def test_wait_time_left(deck):
     deck.play()
-    deck.wait_remaining(DURATION - 2, timeout=10)
-    assert DURATION - 4 < deck.remaining <= DURATION - 2
+    deck.wait_time_left(DURATION - 2, timeout=10)
+    assert DURATION - 4 < deck.time_left <= DURATION - 2
 
 
 def test_length(deck):
@@ -58,7 +58,7 @@ def test_seek(mx, deck):
         lambda: deck.position == pytest.approx(DURATION / 2, abs=0.1),
         "deck 1 to seek",
     )
-    assert deck.remaining == pytest.approx(DURATION / 2, abs=0.1)
+    assert deck.time_left == pytest.approx(DURATION / 2, abs=0.1)
 
 
 @pytest.mark.parametrize("number", DECKS)

@@ -77,7 +77,7 @@ class Position:
         return fraction * length
 
     @property
-    def remaining(self):
+    def time_left(self):
         """Seconds until the end of the track.
 
         These are track-time seconds, so at a changed playback rate the real
@@ -90,7 +90,7 @@ class Position:
         return None if position is None else self.length - position
 
     def wait_position(self, seconds, timeout=None):
-        """Block until the deck reaches this many seconds from the start.
+        """Pause the script until the deck reaches this position.
 
         Args:
             seconds: The position to wait for.
@@ -106,8 +106,8 @@ class Position:
             f"deck {self._deck} to reach {seconds} s",
         )
 
-    def wait_remaining(self, seconds, timeout=None):
-        """Block until the deck has this many seconds or less left.
+    def wait_time_left(self, seconds, timeout=None):
+        """Pause the script until the deck has this many seconds or less left.
 
         Args:
             seconds: The time left to wait for.
@@ -118,7 +118,7 @@ class Position:
             TimeoutError: The timeout runs out.
         """
         self._connection.wait(
-            lambda: (r := self.remaining) is not None and r <= seconds,
+            lambda: (r := self.time_left) is not None and r <= seconds,
             timeout,
             f"deck {self._deck} to have {seconds} s left",
         )

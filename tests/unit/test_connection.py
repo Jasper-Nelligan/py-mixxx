@@ -300,11 +300,11 @@ def test_hotcue_position(deck, note, cc):
     assert deck.hotcue_position(1) == pytest.approx(123.45)
 
 
-def test_position_and_remaining(deck, value, length):
+def test_position_and_time_left(deck, value, length):
     length(1005)
     value(POSITION, MAX_INTEGER)
     assert deck.position == pytest.approx(100.5)
-    assert deck.remaining == pytest.approx(0)
+    assert deck.time_left == pytest.approx(0)
 
 
 def test_zero_duration_means_empty(deck, value):

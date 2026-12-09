@@ -21,7 +21,7 @@ def test_state_of_empty_decks(mx):
         assert deck.is_sync_locked is False, number
         assert deck.duration is None, number
         assert deck.position is None, number
-        assert deck.remaining is None, number
+        assert deck.time_left is None, number
 
 
 def test_next_connection_sees_a_playing_deck(profile, clean_decks):
