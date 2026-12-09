@@ -33,7 +33,14 @@ SAVED_LOOPS = {
     "apple": {1: (4.0, 4)},
 }
 
-# Mixxx's cue type for a saved loop, and its default cue color.
+# Title -> {hotcue number: position in seconds}. Hotcue N is in Mixxx's hotcue slot N.
+# Positions are on beats, which are 0.5 s apart.
+HOTCUES = {
+    "apple": {1: 1.0, 3: 9.5},
+}
+
+# Mixxx's cue types for a hotcue and a saved loop, and its default cue color.
+_HOTCUE_TYPE = 1
 _LOOP_TYPE = 4
 _CUE_COLOR = 16744448
 
@@ -50,6 +57,18 @@ def saved_loop_rows():
          number + 7, _CUE_COLOR)
         for title, loops in SAVED_LOOPS.items()
         for number, (start, beats) in loops.items()
+    ]
+
+
+def hotcue_rows():
+    """(title, type, position, length, hotcue, color) rows for Mixxx's cues table.
+
+    Positions are in stereo samples, so frames times 2, and hotcue slots from 0.
+    """
+    return [
+        (title, _HOTCUE_TYPE, round(start * _RATE * 2), 0, number - 1, _CUE_COLOR)
+        for title, hotcues in HOTCUES.items()
+        for number, start in hotcues.items()
     ]
 
 

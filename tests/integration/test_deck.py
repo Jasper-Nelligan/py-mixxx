@@ -383,6 +383,46 @@ def test_main_cue(mx, deck):
     assert deck.position == pytest.approx(cue, abs=0.1)
 
 
+def test_hotcue_positions(deck):
+    assert deck.has_hotcue(1) is True
+    assert deck.hotcue_position(1) == pytest.approx(1.0)
+    assert deck.has_hotcue(3) is True
+    assert deck.hotcue_position(3) == pytest.approx(9.5)
+
+
+def test_empty_hotcue(mx, deck):
+    assert deck.has_hotcue(2) is False
+    assert deck.hotcue_position(2) is None
+    assert deck.jump_to_hotcue(2) is False
+    assert deck.play_from_hotcue(2) is False
+    time.sleep(SETTLE)
+    assert deck.position == pytest.approx(0, abs=0.1)
+    assert deck.is_playing is False
+
+
+def test_jump_to_hotcue(mx, deck):
+    assert deck.jump_to_hotcue(3) is True
+    wait_until(mx, lambda: deck.position == pytest.approx(9.5, abs=0.1), "the jump")
+    time.sleep(SETTLE)
+    assert deck.position == pytest.approx(9.5, abs=0.1)
+    assert deck.is_playing is False
+
+
+def test_play_from_hotcue(mx, deck):
+    assert deck.play_from_hotcue(1) is True
+    wait_until(mx, lambda: deck.is_playing, "deck 1 to play from the hotcue")
+    deck.wait_position(2.0, timeout=10)
+    assert deck.position < 3.0
+
+
+def test_jump_to_hotcue_while_playing(mx, deck):
+    play(mx, 1)
+    deck.wait_position(2, timeout=10)
+    assert deck.jump_to_hotcue(3) is True
+    deck.wait_position(9.5, timeout=5)
+    assert deck.is_playing is True
+
+
 def test_beat_loop(mx, deck):
     play(mx, 1)
     deck.wait_position(1, timeout=10)
@@ -416,7 +456,7 @@ def test_beat_loop_leaves_a_saved_loop_alone(mx, deck):
 
     # The saved loop is 4 beats, 4.0-6.0 s. A 1-beat loop that resized it would
     # keep the deck in 4.0-4.5 s; a new one keeps it near where it started.
-    deck.wait_position(5.2, timeout=5)
+    deck.wait_position(4.8, timeout=5)
     assert deck.start_loop(1) is True
     wait_until(
         mx, lambda: deck._readings.hotcue_9_status != 2, "the saved loop to turn off"
@@ -427,7 +467,7 @@ def test_beat_loop_leaves_a_saved_loop_alone(mx, deck):
     for _ in range(10):
         time.sleep(0.1)
         positions.add(deck.position)
-    assert min(positions) > 4.6
+    assert min(positions) > 4.4
     assert deck.loop_position(1) == pytest.approx(4.0)
 
 

@@ -18,9 +18,11 @@ from py_mixxx._connection import PORT_NAME, Connection, _find_port
 from py_mixxx._tracks import read_all_tracks
 
 from ..make_test_library import (
+    HOTCUES,
     SAVED_LOOPS,
     TRACKS,
     file_names,
+    hotcue_rows,
     make_library,
     saved_loop_rows,
 )
@@ -234,6 +236,7 @@ def _description():
     return {
         "profile": str(PROFILE),
         "tracks": TRACKS,
+        "hotcues": {title: dict(cues) for title, cues in HOTCUES.items()},
         "saved_loops": {title: list(loops) for title, loops in SAVED_LOOPS.items()},
         "settings": _SETTINGS,
     }
@@ -286,7 +289,7 @@ def _create_database(exe):
 
 
 def _add_saved_loops(exe, log):
-    """Let Mixxx scan the test tracks, then add the saved loops to them.
+    """Let Mixxx scan the test tracks, then add the hotcues and saved loops to them.
 
     Cues need the tracks' ids, so Mixxx must scan first. It is closed before the
     database is changed.
@@ -301,7 +304,7 @@ def _add_saved_loops(exe, log):
     finally:
         stop(process, log)
     with closing(sqlite3.connect(_DATABASE)) as db, db:
-        for title, *cue in saved_loop_rows():
+        for title, *cue in hotcue_rows() + saved_loop_rows():
             (track_id,) = db.execute(
                 "SELECT id FROM library WHERE title = ?", (title,)
             ).fetchone()
