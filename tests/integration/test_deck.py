@@ -125,7 +125,10 @@ def test_sync_leader(mx, deck):
     deck.sync_leader()
     wait_until(mx, lambda: deck.is_sync_leader, "deck 1 to become sync leader")
 
+    # Mixxx makes the only synced deck the leader, so clearing the choice alone
+    # leaves it leading. Turning sync off ends that.
     deck.sync_leader(False)
+    deck.sync_lock(False)
     wait_until(mx, lambda: deck.is_sync_leader is False, "deck 1 to stop leading")
 
 
@@ -354,6 +357,8 @@ def test_main_cue(mx, deck):
     assert deck.cue is None
     deck.seek(2)
     wait_until(mx, lambda: deck.position == pytest.approx(2, abs=0.1), "deck 1 to seek")
+    # Mixxx sets the cue where its engine is, which can lag behind the reported seek.
+    time.sleep(SETTLE)
     deck.set_cue()
     # Quantize may snap the cue to a beat, which are 0.5 s apart.
     wait_until(mx, lambda: deck.cue is not None, "the cue to be set")
@@ -416,7 +421,8 @@ def test_beat_loop_leaves_a_saved_loop_alone(mx, deck):
     wait_until(
         mx, lambda: deck._readings.hotcue_9_status != 2, "the saved loop to turn off"
     )
-    assert deck.is_looping is True
+    # The saved loop turns off a moment before the new one turns on.
+    wait_until(mx, lambda: deck.is_looping, "the new loop to turn on")
     positions = set()
     for _ in range(10):
         time.sleep(0.1)
@@ -442,5 +448,10 @@ def test_loop_roll(mx, deck):
     assert deck.end_roll() is True
     wait_until(mx, lambda: not deck.is_looping, "the roll to end")
     # Playback carries on from where it would have been without the roll.
-    expected = rolled_from + time.monotonic() - start
-    assert deck.position == pytest.approx(expected, abs=0.6)
+    # The position can lag behind the roll ending, so wait for the jump.
+    wait_until(
+        mx,
+        lambda: deck.position
+        == pytest.approx(rolled_from + time.monotonic() - start, abs=0.6),
+        "playback to carry on from where it would have been",
+    )

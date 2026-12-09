@@ -74,6 +74,7 @@ def start(log):
         _create(exe, log)
     # Mixxx isn't running, so it will load this version.
     generate_mapping.generate(PROFILE / "controllers")
+    _clear_main_cues()
 
     process = _launch(exe)
     try:
@@ -309,6 +310,17 @@ def _add_saved_loops(exe, log):
                 "VALUES (?, ?, ?, ?, ?, ?)",
                 (track_id, *cue),
             )
+
+
+def _clear_main_cues():
+    """Remove main cues that earlier runs left in the library.
+
+    Mixxx keeps them between sessions, so a test that sets one would otherwise
+    change what the tests after it, and later runs, start with. Mixxx isn't running.
+    """
+    with closing(sqlite3.connect(_DATABASE)) as db, db:
+        db.execute("DELETE FROM cues WHERE type = 2")
+        db.execute("UPDATE library SET cuepoint = -1")
 
 
 def _schema_version():
