@@ -17,44 +17,60 @@ class MixRecording:
 
     _TIMEOUT = 5.0
 
-    def start_recording(self):
-        """Start recording the main mix, unless it is already recording.
+    def start(self):
+        """Start recording the main mix to a file.
 
-        Waits for Mixxx to report that it is starting or recording.
+        Does nothing if Mixxx is already recording. Set the file's folder and
+        format in Mixxx under Preferences -> Recording. Waits for Mixxx to
+        confirm that it is starting.
 
         Raises:
-            TimeoutError: Mixxx doesn't report it within five seconds.
+            TimeoutError: Mixxx doesn't start recording within five seconds,
+                for example because it can't write to the folder.
         """
-        if self.recording_status in ("starting", "recording"):
+        if self.is_active:
             return
         self._commands.toggle.fire()
         self._connection.wait(
-            lambda: self.recording_status in ("starting", "recording"),
-            self._TIMEOUT,
-            "Mixxx to start recording",
+            lambda: self.is_active, self._TIMEOUT, "Mixxx to start recording"
         )
 
-    def stop_recording(self):
-        """Stop recording, unless it isn't recording.
+    def stop(self):
+        """Stop recording the main mix, and finish the file.
 
-        Waits for Mixxx to report that it has stopped.
+        Does nothing if Mixxx isn't recording. Waits for Mixxx to confirm that
+        it has stopped.
 
         Raises:
-            TimeoutError: Mixxx doesn't report it within five seconds.
+            TimeoutError: Mixxx doesn't stop recording within five seconds.
         """
-        if self.recording_status not in ("starting", "recording"):
+        if not self.is_active:
             return
         self._commands.toggle.fire()
         self._connection.wait(
-            lambda: self.recording_status == "off",
-            self._TIMEOUT,
-            "Mixxx to stop recording",
+            lambda: self.status == "off", self._TIMEOUT, "Mixxx to stop recording"
         )
 
     @property
-    def recording_status(self):
-        """"off", "starting" or "recording". None if unknown."""
+    def status(self):
+        """Whether Mixxx is recording the main mix.
+
+        Returns:
+            "off", "starting" (getting ready to record), or "recording". None if
+            unknown.
+        """
         value = self._readings.status
         if value is None or not 0 <= value < len(_STATUSES):
             return None
         return _STATUSES[value]
+
+    @property
+    def is_active(self):
+        """Whether Mixxx is recording or starting to record.
+
+        Returns:
+            True if status is "starting" or "recording", False if it is "off".
+            None if unknown.
+        """
+        status = self.status
+        return None if status is None else status != "off"

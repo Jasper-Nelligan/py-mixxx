@@ -51,22 +51,29 @@ def toggles_sent(connection):
 
 
 @pytest.mark.parametrize(
-    "value, status", [(None, None), (0, "off"), (1, "starting"), (2, "recording")]
+    "value, status, is_active",
+    [
+        (None, None, None),
+        (0, "off", False),
+        (1, "starting", True),
+        (2, "recording", True),
+    ],
 )
-def test_recording_status(value, status):
+def test_recording_status(value, status, is_active):
     group, _ = recording(value)
-    assert group.recording_status == status
+    assert group.status == status
+    assert group.is_active is is_active
 
 
 def test_unknown_status_value():
     group, _ = recording(3)
-    assert group.recording_status is None
+    assert group.status is None
 
 
 @pytest.mark.parametrize("before, after", [(0, 1), (0, 2), (None, 1)])
 def test_start_recording(before, after):
     group, connection = recording(before, next_status=after)
-    group.start_recording()
+    group.start()
     assert toggles_sent(connection) == 1
     assert connection.waits == ["Mixxx to start recording"]
 
@@ -74,7 +81,7 @@ def test_start_recording(before, after):
 @pytest.mark.parametrize("status", [1, 2])
 def test_start_recording_while_recording_does_nothing(status):
     group, connection = recording(status)
-    group.start_recording()
+    group.start()
     assert connection.sent == []
     assert connection.waits == []
 
@@ -82,14 +89,14 @@ def test_start_recording_while_recording_does_nothing(status):
 def test_start_recording_times_out():
     group, connection = recording(0, next_status=0)
     with pytest.raises(TimeoutError, match="Mixxx to start recording"):
-        group.start_recording()
+        group.start()
     assert toggles_sent(connection) == 1
 
 
 @pytest.mark.parametrize("before", [1, 2])
 def test_stop_recording(before):
     group, connection = recording(before, next_status=0)
-    group.stop_recording()
+    group.stop()
     assert toggles_sent(connection) == 1
     assert connection.waits == ["Mixxx to stop recording"]
 
@@ -97,7 +104,7 @@ def test_stop_recording(before):
 @pytest.mark.parametrize("status", [None, 0])
 def test_stop_recording_while_not_recording_does_nothing(status):
     group, connection = recording(status)
-    group.stop_recording()
+    group.stop()
     assert connection.sent == []
     assert connection.waits == []
 
@@ -105,4 +112,4 @@ def test_stop_recording_while_not_recording_does_nothing(status):
 def test_stop_recording_times_out():
     group, _ = recording(2, next_status=2)
     with pytest.raises(TimeoutError, match="Mixxx to stop recording"):
-        group.stop_recording()
+        group.stop()

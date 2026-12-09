@@ -133,129 +133,25 @@ class PyMixxx:
             raise ValueError(f"deck must be one of {DECKS}, got {number!r}")
         return self._decks[number]
 
-    def set_crossfader(self, position):
-        """Move the crossfader.
-
-        The crossfader blends only the decks assigned to its left or right side.
-        Decks in the center ignore it. See Deck.set_orientation(). Moves
-        straight to the position, and doesn't wait for Mixxx to confirm.
-
-        Args:
-            position: -1.0 for full left, 0.0 for the middle, 1.0 for full
-                right, or anything in between.
-
-        Raises:
-            ValueError: position is outside -1.0 to 1.0.
-        """
-        self._mixer.set_crossfader(position)
-
     @property
-    def crossfader(self):
-        """The crossfader's position, from -1.0 (full left) to 1.0 (full right).
+    def mixer(self):
+        """Mixxx's mixer, for the crossfader and the main volume.
 
         Returns:
-            The latest position Mixxx reported, or None if unknown.
+            The Mixer. It's the same object every time, so you can keep it in
+            a variable: mixer = mx.mixer.
         """
-        return self._mixer.crossfader
-
-    def set_main_volume(self, volume):
-        """Turn the main volume knob, to set the loudness of the whole mix.
-
-        Applies after the decks are mixed together. To match the loudness of
-        different tracks, use Deck.set_gain() instead. Turning this down
-        doesn't fix distortion that already happens on a deck. Doesn't wait
-        for Mixxx to confirm.
-
-        Args:
-            volume: From 0.0 (silent) to 5.0, where 1.0 leaves the mix
-                unchanged.
-
-        Raises:
-            ValueError: volume is outside 0.0 to 5.0.
-        """
-        self._mixer.set_main_volume(volume)
+        return self._mixer
 
     @property
-    def main_volume(self):
-        """Where the main volume knob is set.
+    def recording(self):
+        """Mixxx's recorder, for recording the main mix to a file.
 
         Returns:
-            A float from 0.0 to 5.0, where 1.0 leaves the mix unchanged. None
-            if unknown.
+            The Recording. It's the same object every time, so you can keep it
+            in a variable: recording = mx.recording.
         """
-        return self._mixer.main_volume
-
-    @property
-    def main_level(self):
-        """How loud the whole mix is right now, as shown on the main level meter.
-
-        Returns:
-            A float from 0.0 (silent) to 1.0 (full scale). None if unknown.
-        """
-        return self._mixer.main_level
-
-    @property
-    def is_main_clipping(self):
-        """Whether the whole mix is clipping right now: True or False.
-
-        Turns on and off with the music, so a single read can miss it. Lower
-        the main volume, or the gain of the loudest deck, if it keeps turning
-        on.
-
-        Returns:
-            True while the mix is clipping, False otherwise. None if unknown.
-        """
-        return self._mixer.is_main_clipping
-
-    def start_recording(self):
-        """Start recording the main mix to a file.
-
-        Does nothing if Mixxx is already recording. Set the file's folder and
-        format in Mixxx under Preferences -> Recording. Waits for Mixxx to
-        confirm that it is starting.
-
-        Exits the script with an error message if Mixxx doesn't start recording
-        within five seconds, for example because it can't write to the folder.
-        """
-        try:
-            self._recording.start_recording()
-        except TimeoutError as error:
-            _exit(error)
-
-    def stop_recording(self):
-        """Stop recording the main mix, and finish the file.
-
-        Does nothing if Mixxx isn't recording. Waits for Mixxx to confirm that
-        it has stopped.
-
-        Exits the script with an error message if Mixxx doesn't stop recording
-        within five seconds.
-        """
-        try:
-            self._recording.stop_recording()
-        except TimeoutError as error:
-            _exit(error)
-
-    @property
-    def recording_status(self):
-        """Whether Mixxx is recording the main mix.
-
-        Returns:
-            "off", "starting" (getting ready to record), or "recording". None if
-            unknown.
-        """
-        return self._recording.recording_status
-
-    @property
-    def is_recording(self):
-        """Whether Mixxx is recording or starting to record.
-
-        Returns:
-            True if recording_status is "starting" or "recording", False if it
-            is "off". None if unknown.
-        """
-        status = self._recording.recording_status
-        return None if status is None else status != "off"
+        return self._recording
 
     def load_track(self, deck, path):
         r"""Load a library track onto a deck, replacing its track.

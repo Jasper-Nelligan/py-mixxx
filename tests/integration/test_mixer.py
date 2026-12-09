@@ -21,25 +21,25 @@ from .helpers import (
 @pytest.mark.parametrize("position", [-1.0, -0.5, 0.0, 0.5, 1.0])
 def test_crossfader_round_trip(mx, position):
     if position == 0.0:
-        mx.set_crossfader(1.0)  # 0.0 is where it starts, so move it away first
-        wait_until(mx, lambda: mx.crossfader == 1.0, "the crossfader to move")
-    mx.set_crossfader(position)
+        mx.mixer.set_crossfader(1.0)  # 0.0 is where it starts, so move it away first
+        wait_until(mx, lambda: mx.mixer.crossfader == 1.0, "the crossfader to move")
+    mx.mixer.set_crossfader(position)
     wait_until(
-        mx, lambda: mx.crossfader == position, f"the crossfader to reach {position}"
+        mx, lambda: mx.mixer.crossfader == position, f"the crossfader to reach {position}"
     )
 
 
 def test_crossfader_between_steps(mx):
-    mx.set_crossfader(0.123)
+    mx.mixer.set_crossfader(0.123)
     wait_until(
         mx,
-        lambda: mx.crossfader == pytest.approx(0.123, abs=1e-3),
+        lambda: mx.mixer.crossfader == pytest.approx(0.123, abs=1e-3),
         "the crossfader to reach 0.123",
     )
 
 
 def test_crossfader_starts_known(mx):
-    assert mx.crossfader == DEFAULT_CROSSFADER
+    assert mx.mixer.crossfader == DEFAULT_CROSSFADER
 
 
 # -- deck sides -------------------------------------------------------------------
@@ -78,15 +78,15 @@ def test_centre_spelling(mx):
 
 def test_main_volume(mx):
     try:
-        mx.set_main_volume(2.0)
-        wait_until(mx, lambda: mx.main_volume == 2.0, "the main volume to double")
+        mx.mixer.set_volume(2.0)
+        wait_until(mx, lambda: mx.mixer.volume == 2.0, "the main volume to double")
     finally:
-        mx.set_main_volume(1.0)
-    wait_until(mx, lambda: mx.main_volume == 1.0, "the main volume to reset")
+        mx.mixer.set_volume(1.0)
+    wait_until(mx, lambda: mx.mixer.volume == 1.0, "the main volume to reset")
 
 
 def test_main_level(mx):
     mx.load_track(1, path_of("apple"))
     play(mx, 1)
-    wait_until(mx, lambda: mx.main_level > 0, "the main level meter to move")
-    assert mx.is_main_clipping in (True, False)
+    wait_until(mx, lambda: mx.mixer.level > 0, "the main level meter to move")
+    assert mx.mixer.is_clipping in (True, False)

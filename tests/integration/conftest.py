@@ -10,11 +10,11 @@ from .helpers import DEFAULT_CROSSFADER, DEFAULT_SIDES, DEFAULT_TEMPO_RANGE
 
 
 def _reset_mixer(mx):
-    mx.set_crossfader(DEFAULT_CROSSFADER)
+    mx.mixer.set_crossfader(DEFAULT_CROSSFADER)
     for number, side in DEFAULT_SIDES.items():
         mx.deck(number).set_orientation(side)
     mx._connection.wait(
-        lambda: mx.crossfader == DEFAULT_CROSSFADER
+        lambda: mx.mixer.crossfader == DEFAULT_CROSSFADER
         and all(mx.deck(n).orientation == s for n, s in DEFAULT_SIDES.items()),
         5.0,
         "the crossfader and deck sides to be reset",

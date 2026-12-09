@@ -5,7 +5,7 @@ from unittest.mock import Mock
 import pytest
 
 from py_mixxx import PyMixxx, _client as client
-from py_mixxx._commands import Recording
+from py_mixxx._commands import Mixer, Recording
 from py_mixxx._errors import LoadError, MixxxNotReadyError, TracksError
 from py_mixxx._tracks import Track
 
@@ -145,69 +145,21 @@ def test_decks_get_the_effect_list(mx):
     assert [mx.deck(n).effect_names for n in (1, 2, 3, 4)] == [EFFECTS] * 4
 
 
-def test_crossfader(mx):
-    assert mx.crossfader is None
-    mx.set_crossfader(0.5)
+def test_mixer(mx):
+    assert isinstance(mx.mixer, Mixer)
+    assert mx.mixer is mx.mixer
+    assert mx.mixer.crossfader is None
+    mx.mixer.set_crossfader(0.5)
     assert len(mx._connection.sent) == 2
-
-
-def test_crossfader_out_of_range(mx):
-    with pytest.raises(ValueError, match="must be from -1.0 to 1.0"):
-        mx.set_crossfader(2)
-
-
-# -- main volume ------------------------------------------------------------------
-
-
-def test_main_volume(mx):
-    assert mx.main_volume is None
-    assert mx.main_level is None
-    assert mx.is_main_clipping is None
-    mx.set_main_volume(2.5)
-    assert len(mx._connection.sent) == 2
-
-
-def test_main_volume_out_of_range(mx):
-    with pytest.raises(ValueError, match="must be from 0.0 to 5.0"):
-        mx.set_main_volume(6)
 
 
 # -- recording --------------------------------------------------------------------
 
 
-def set_recording_status(mx, value):
-    mx._connection.state[Recording._readings.status, None] = value
-
-
-@pytest.mark.parametrize(
-    "value, status, is_recording",
-    [
-        (None, None, None),
-        (0, "off", False),
-        (1, "starting", True),
-        (2, "recording", True),
-    ],
-)
-def test_recording_status(mx, value, status, is_recording):
-    if value is not None:
-        set_recording_status(mx, value)
-    assert mx.recording_status == status
-    assert mx.is_recording is is_recording
-
-
-@pytest.mark.parametrize("method, value", [("start", 2), ("stop", 0)])
-def test_recording_already_in_that_state(mx, method, value):
-    set_recording_status(mx, value)
-    getattr(mx, f"{method}_recording")()
-    assert mx._connection.sent == []
-
-
-@pytest.mark.parametrize("method, value", [("start", 0), ("stop", 2)])
-def test_recording_timeout_exits(mx, method, value):
-    set_recording_status(mx, value)
-    with pytest.raises(SystemExit, match=f"Mixxx to {method} recording"):
-        getattr(mx, f"{method}_recording")()
-    assert len(mx._connection.sent) == 1
+def test_recording(mx):
+    assert isinstance(mx.recording, Recording)
+    assert mx.recording is mx.recording
+    assert mx.recording.status is None
 
 
 # -- loading ----------------------------------------------------------------------

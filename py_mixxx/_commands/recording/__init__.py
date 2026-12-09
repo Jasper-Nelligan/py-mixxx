@@ -9,6 +9,11 @@ _FEATURES = (recording,)
 
 
 class Recording(MixRecording, ControlGroup):
+    """Mixxx's recorder, for recording the main mix to a file.
+
+    Get the recorder with mx.recording.
+    """
+
     _name = "[Recording]"
 
     _commands = CommandSet(**combine("Recording", _FEATURES, "COMMANDS"))
