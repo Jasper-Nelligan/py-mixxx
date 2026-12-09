@@ -95,7 +95,7 @@ def test_startup_errors_exit(settings, monkeypatch, target, name, error, message
     "error, style",
     [(MixxxNotReadyError("x"), "warning"), (ConnectionError("x"), "error")],
 )
-def test_exit_style_follows_the_error_class(settings, monkeypatch, error, style):
+def test_only_mixxx_not_ready_exits_as_a_warning(settings, monkeypatch, error, style):
     monkeypatch.setattr(client, "yellowText", lambda text: f"warning {text}")
     monkeypatch.setattr(client, "redText", lambda text: f"error {text}")
     monkeypatch.setattr(client, "Connection", Mock(side_effect=error))

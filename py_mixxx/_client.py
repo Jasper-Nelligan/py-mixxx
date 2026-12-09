@@ -9,18 +9,19 @@ from ._console import redText, yellowText
 from ._protocol import DECKS
 from ._deck_track_loader import DeckTrackLoader
 from ._effects import read_effect_names
-from ._errors import LoadError, PyMixxxWarning, TracksError
+from ._errors import LoadError, MixxxNotReadyError, TracksError
 from ._tracks import read_all_tracks
 
 
-def _exit(error, context=None):
-    color = yellowText if isinstance(error, PyMixxxWarning) else redText
+def _exit(error, context=None, warning=False):
+    color = yellowText if warning else redText
     message = error if context is None else f"{context}: {error}"
     sys.exit(color(f"py-mixxx: {message}"))
 
 
+# TODO the whole "Use it in a `with` statement" bit should be in the api doc, not in the code. Should check all the docstrings everywhere when creating the api reference
 class PyMixxx:
-    r"""Connects to a running Mixxx and controls its decks.
+    r"""Connects and controls a running Mixxx instance through MIDI signals.
 
     Use it in a `with` statement so the connection is closed when your script
     finishes. Leaving the block also lets go of any loop rolls still held.
@@ -80,11 +81,13 @@ class PyMixxx:
             _exit(error, f"Could not install the mapping in {directory}")
         self._directory = directory
 
-        self._tracks = self._read_tracks()  # in the order of their indexes
+        self._tracks = self._read_tracks()
         effect_names = read_effect_names(directory)
 
         try:
             self._connection = Connection()
+        except MixxxNotReadyError as error:
+            _exit(error, warning=True)
         except OSError as error:
             _exit(error)
         self._decks = {
@@ -103,7 +106,7 @@ class PyMixxx:
     def __enter__(self):
         return self
 
-    def __exit__(self, *exc):
+    def __exit__(self, *_exc_info):
         # A roll left held would keep the deck looping after the script ends.
         try:
             for deck in self._decks.values():

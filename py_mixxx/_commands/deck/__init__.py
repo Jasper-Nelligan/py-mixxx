@@ -1,8 +1,4 @@
-"""The Deck class, put together from one file per feature.
-
-Each feature file declares its COMMANDS and READINGS beside a mixin class with
-the methods that use them. To add a feature, add a file and list it here.
-"""
+"""Controls for decks 1-4"""
 
 from ..._controls import CommandSet, ControlGroup, ReadingSet
 from .._features import combine

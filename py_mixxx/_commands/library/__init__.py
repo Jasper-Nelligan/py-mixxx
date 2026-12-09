@@ -1,4 +1,4 @@
-"""Controls for Mixxx's track library: navigation, the search box and sorting."""
+"""Controls for Mixxx's track library"""
 
 from .library import Library
 from .search_box import SearchBox
