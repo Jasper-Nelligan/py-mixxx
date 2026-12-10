@@ -4,6 +4,9 @@ from ..._controls import Fader, Reading, Switch
 
 # How often fade_until checks the deck's position, in seconds
 _FADE_STEP = 0.02
+# Track-time seconds the deck may move beyond what its speed allows before
+# fade_until takes it as a jump. Covers uneven reports and speed changes.
+_LEAP_SLACK = 0.5
 
 COMMANDS = dict(
     volume=Fader("volume", cc=8),
@@ -47,8 +50,10 @@ class Volume:
         often.
 
         If the deck jumps back, the fader holds where it is until the deck
-        catches up. If the deck is already at or past seconds, the fader
-        jumps straight to end.
+        catches up. If it jumps forward, the fade carries on from the fader's
+        current position over what is left, rather than leaping ahead. That
+        includes a jump Mixxx hadn't reported yet when the fade began. If the
+        deck is already at or past seconds, the fader jumps straight to end.
 
         Blocks until the deck reaches seconds, so it keeps waiting while the
         deck is paused. Doesn't wait for Mixxx to confirm.
@@ -81,9 +86,16 @@ class Volume:
         sent = start
         # Only ever moves forward, so a jump back holds the fader
         progress = 0.0
-        position = begin
+        position = last_position = begin
+        last_time = time.monotonic()
         while position is None or position < seconds:
             if position is not None:
+                now = time.monotonic()
+                if position - last_position > self._most_played(now - last_time):
+                    # A jump forward, often one Mixxx hadn't reported when the
+                    # fade began: fade on from here instead of leaping ahead.
+                    begin, start, progress = position, sent, 0.0
+                last_position, last_time = position, now
                 progress = max(progress, (position - begin) / (seconds - begin))
                 volume = start + (end - start) * progress
                 if volume != sent:
@@ -92,6 +104,10 @@ class Volume:
             time.sleep(_FADE_STEP)
             position = self.position
         self.set_volume(end)
+
+    def _most_played(self, elapsed):
+        # The furthest the deck can play in elapsed seconds without jumping
+        return elapsed * max(self.speed or 1.0, 1.0) + _LEAP_SLACK
 
     @property
     def volume(self):

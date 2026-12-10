@@ -541,6 +541,30 @@ def test_fade_until_holds_when_the_deck_jumps_back(monkeypatch):
     assert sent[-1] == 1.0
 
 
+def test_fade_until_carries_on_from_a_jump_forward(monkeypatch):
+    # The deck reads its old position when the fade begins, then Mixxx
+    # reports the jump to 40 s
+    connection = Recorder()
+    clock = PlayingClock(connection, position=0.0)
+    jumped = False
+
+    def sleep(seconds):
+        nonlocal jumped
+        PlayingClock.sleep(clock, seconds)
+        if not jumped:
+            jumped = True
+            clock.state[Deck._readings.position, 2] = 0.40
+
+    clock.sleep = sleep
+    monkeypatch.setattr(volume, "time", clock)
+    Deck(connection, 2).fade_until(1.0, 44.0)
+    sent = sent_volumes(connection)
+    # Without the jump taken into account, the fader would leap to 0.9
+    assert sent[0] < 0.05
+    assert sent == sorted(sent) and sent[-1] == 1.0
+    assert clock.now - START == pytest.approx(4.0, abs=0.05)
+
+
 def test_fade_until_a_position_already_passed_jumps_to_the_end(monkeypatch):
     connection = Recorder()
     monkeypatch.setattr(volume, "time", PlayingClock(connection, position=20.0))
