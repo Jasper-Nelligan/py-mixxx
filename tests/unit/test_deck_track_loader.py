@@ -199,6 +199,39 @@ def test_load_file_name_sees_a_track_added_since_the_last_load(tmp_path):
     assert mixxx.selected == 2
 
 
+def test_load_file_name_without_its_file_type(tmp_path):
+    mixxx, loader, library = make_library(tmp_path, UNIQUE)
+    library[1] = Track(1, 1, "Track 1", "", 40.0, str(tmp_path / "Mr. Song.MP3"))
+    loader.load_file_name(mixxx, "mr. song")
+    assert mixxx.selected == 1
+
+
+def test_load_file_name_without_its_file_type_shared_by_two_types(tmp_path):
+    mixxx, loader, library = make_library(tmp_path, UNIQUE)
+    library[1] = Track(1, 1, "Track 1", "", 40.0, str(tmp_path / "song.mp3"))
+    library[2] = Track(2, 2, "Track 2", "", 50.0, str(tmp_path / "song.flac"))
+    with pytest.raises(LoadError, match="Add the file type") as error:
+        loader.load_file_name(mixxx, "song")
+    assert str(tmp_path / "song.flac") in str(error.value)
+    assert mixxx.loads == 0
+
+
+def test_load_file_name_with_its_file_type_picks_that_type(tmp_path):
+    mixxx, loader, library = make_library(tmp_path, UNIQUE)
+    library[1] = Track(1, 1, "Track 1", "", 40.0, str(tmp_path / "song.mp3"))
+    library[2] = Track(2, 2, "Track 2", "", 50.0, str(tmp_path / "song.flac"))
+    loader.load_file_name(mixxx, "song.flac")
+    assert mixxx.selected == 2
+
+
+def test_load_file_name_prefers_a_whole_name_match(tmp_path):
+    mixxx, loader, library = make_library(tmp_path, UNIQUE)
+    library[1] = Track(1, 1, "Track 1", "", 40.0, str(tmp_path / "song.mp3"))
+    library[2] = Track(2, 2, "Track 2", "", 50.0, str(tmp_path / "song.mp3.flac"))
+    loader.load_file_name(mixxx, "song.mp3")
+    assert mixxx.selected == 1
+
+
 def test_load_file_name_not_in_the_library(tmp_path):
     mixxx, loader, _ = make_library(tmp_path, UNIQUE)
     with pytest.raises(LoadError, match="No track in your Mixxx library"):
@@ -209,7 +242,7 @@ def test_load_file_name_not_in_the_library(tmp_path):
 def test_load_file_name_shared_by_two_tracks(tmp_path):
     mixxx, loader, library = make_library(tmp_path, UNIQUE)
     library[2] = Track(2, 2, "Track 2", "", 50.0, str(tmp_path / "other" / "1.mp3"))
-    with pytest.raises(LoadError, match="More than one track") as error:
+    with pytest.raises(LoadError, match="More than one track.*Rename") as error:
         loader.load_file_name(mixxx, "1.mp3")
     assert str(tmp_path / "other" / "1.mp3") in str(error.value)
     assert mixxx.loads == 0

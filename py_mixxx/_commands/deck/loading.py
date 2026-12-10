@@ -43,7 +43,9 @@ class Loading:
 
         Args:
             file_name: The name of the track's file, without its folder, like
-                "song.mp3". Upper and lower case don't matter.
+                "song" or "song.mp3". The file type is optional: without it,
+                song.mp3 and song.flac both count as "song", so add it to pick
+                one. Upper and lower case don't matter.
 
         Returns:
             The track's length in seconds.
@@ -51,7 +53,7 @@ class Loading:
         Raises:
             ValueError: file_name includes a folder, or is empty.
             LoadError: No track in your library has that file name, more than
-                one does, the library can't be read, or the track can't be
+                one does (such as song.mp3 and song.flac for "song"), the library can't be read, or the track can't be
                 found or loaded.
             TimeoutError: The deck can't be stopped or emptied, or Mixxx
                 doesn't confirm that the library is sorted by title.

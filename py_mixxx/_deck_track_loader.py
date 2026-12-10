@@ -26,31 +26,45 @@ class DeckTrackLoader:
             self._library.row = None
 
     def load_file_name(self, deck, file_name):
-        """Load the track whose file has this name, reading the library again first."""
+        """Load the track whose file has this name, reading the library again first.
+
+        The name may leave out the file type. A whole file name that matches wins
+        over one that only matches without its file type, so "song.mp3" picks
+        song.mp3 over song.mp3.flac.
+        """
         name = str(file_name)
         if not name or PureWindowsPath(name).name != name:
             raise ValueError(
-                f"Give only the track's file name, like 'song.mp3', not {name!r}"
+                f"Give only the track's file name, like 'song' or 'song.mp3', "
+                f"not {name!r}"
             )
         try:
             self.set_tracks(self._read_tracks())
         except (sqlite3.Error, TracksError) as error:
             raise LoadError(f"Could not read your Mixxx library: {error}") from error
         # Windows file names ignore case.
-        matches = [
-            track
-            for track in self._tracks
-            if PureWindowsPath(track.location).name.casefold() == name.casefold()
-        ]
+        wanted = name.casefold()
+        files = [(track, PureWindowsPath(track.location)) for track in self._tracks]
+        matches = [track for track, path in files if path.name.casefold() == wanted]
+        if not matches:
+            matches = [
+                track for track, path in files if path.stem.casefold() == wanted
+            ]
         if not matches:
             raise LoadError(
                 f"No track in your Mixxx library has the file name {name!r}"
             )
         if len(matches) > 1:
             locations = "\n".join(f"  {track.location}" for track in matches)
+            types = {PureWindowsPath(t.location).suffix.casefold() for t in matches}
+            advice = (
+                "Add the file type, like 'song.mp3', or rename all but one of them"
+                if len(types) == len(matches)
+                else "Rename all but one of them"
+            )
             raise LoadError(
                 f"More than one track in your Mixxx library has the file name "
-                f"{name!r}. Rename all but one of them:\n{locations}"
+                f"{name!r}. {advice}:\n{locations}"
             )
         self.load(deck, matches[0].index)
 
