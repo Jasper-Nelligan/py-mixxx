@@ -488,34 +488,81 @@ def sent_volumes(connection):
     ]
 
 
-def test_fade_can_go_down(monkeypatch):
-    monkeypatch.setattr(volume, "time", FakeClock())
+class PlayingClock(FakeClock):
+    """A clock whose sleeps move deck 2 through a 100 s track."""
+
+    def __init__(self, connection, position, speed=1.0):
+        super().__init__()
+        self.state = connection.state
+        self.speed = speed
+        self.state[Deck._readings.length, 2] = 100.0
+        self.state[Deck._readings.position, 2] = position / 100.0
+
+    def sleep(self, seconds):
+        super().sleep(seconds)
+        self.state[Deck._readings.position, 2] += seconds * self.speed / 100.0
+
+
+def test_fade_until_follows_the_position(monkeypatch):
     connection = Recorder()
-    Deck(connection, 2).fade(1.0, 0.0, 0.1)
+    clock = PlayingClock(connection, position=10.0, speed=2.0)
+    monkeypatch.setattr(volume, "time", clock)
+    Deck(connection, 2).fade_until(1.0, 0.0, 14.0)
     sent = sent_volumes(connection)
     assert sent[0] == 1.0 and sent[-1] == 0.0
     assert sent == sorted(sent, reverse=True)
+    # 4 s of track at double speed
+    assert clock.now - START == pytest.approx(2.0, abs=0.05)
 
 
-def test_fade_of_no_duration_jumps_to_the_end(monkeypatch):
-    monkeypatch.setattr(volume, "time", FakeClock())
+def test_fade_until_holds_when_the_deck_jumps_back(monkeypatch):
     connection = Recorder()
-    Deck(connection, 2).fade(0.0, 1.0, 0)
+    clock = PlayingClock(connection, position=10.0)
+    jumped = False
+
+    def sleep(seconds):
+        nonlocal jumped
+        PlayingClock.sleep(clock, seconds)
+        if not jumped and clock.now - START >= 1.0:
+            jumped = True
+            clock.state[Deck._readings.position, 2] = 0.10
+
+    clock.sleep = sleep
+    monkeypatch.setattr(volume, "time", clock)
+    Deck(connection, 2).fade_until(0.0, 1.0, 12.0)
+    sent = sent_volumes(connection)
+    assert sent == sorted(sent)
+    assert sent[-1] == 1.0
+
+
+def test_fade_until_a_position_already_passed_jumps_to_the_end(monkeypatch):
+    connection = Recorder()
+    monkeypatch.setattr(volume, "time", PlayingClock(connection, position=20.0))
+    Deck(connection, 2).fade_until(0.0, 1.0, 10.0)
     assert sent_volumes(connection) == [0.0, 1.0]
 
 
 @pytest.mark.parametrize(
     "args, message",
     [
-        ((-0.1, 1.0, 1.0), "start must be from 0.0 to 1.0"),
-        ((0.0, 1.1, 1.0), "end must be from 0.0 to 1.0"),
-        ((0.0, 1.0, -1.0), "duration must be 0 or more"),
+        ((-0.1, 1.0, 20.0), "start must be from 0.0 to 1.0"),
+        ((0.0, 1.1, 20.0), "end must be from 0.0 to 1.0"),
+        ((0.0, 1.0, -1.0), "seconds must be from 0 to 100.0"),
+        ((0.0, 1.0, 101.0), "seconds must be from 0 to 100.0"),
     ],
 )
-def test_fade_rejects_bad_arguments(args, message):
+def test_fade_until_rejects_bad_arguments(args, message):
     connection = Recorder()
+    PlayingClock(connection, position=10.0)
     with pytest.raises(ValueError, match=message):
-        Deck(connection, 2).fade(*args)
+        Deck(connection, 2).fade_until(*args)
+    assert connection.sent == []
+
+
+def test_fade_until_on_an_empty_deck():
+    connection = Recorder()
+    with pytest.raises(RuntimeError, match="no track"):
+        Deck(connection, 2).fade_until(0.0, 1.0, 10.0)
     assert connection.sent == []
 
 

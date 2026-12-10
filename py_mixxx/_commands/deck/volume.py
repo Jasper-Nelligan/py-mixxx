@@ -2,6 +2,9 @@ import time
 
 from ..._controls import Fader, Reading, Switch
 
+# How often fade_until checks the deck's position, in seconds
+_FADE_STEP = 0.02
+
 COMMANDS = dict(
     volume=Fader("volume", cc=8),
     mute=Switch("mute", note=24),
@@ -33,40 +36,61 @@ class Volume:
         """
         self._commands.volume.set(position)
 
-    def fade(self, start, end, duration):
-        """Fade the deck's channel fader smoothly from start to end.
+    def fade_until(self, start, end, seconds):
+        """Fade the deck's channel fader from start to end as the track plays.
 
-        Jumps the fader to start, then moves it in small even steps so it
-        reaches end after duration seconds. A shorter duration fades faster.
-        Blocks until the fade is done. Doesn't wait for Mixxx to confirm.
+        Jumps the fader to start, then moves it along with the deck's
+        position so it reaches end as the deck reaches seconds. Because it
+        follows the track rather than the clock, the fade lands on time at
+        any speed, and when the speed changes partway through. Mixxx reports
+        the position about 15 times a second, so the fader moves that often.
+
+        If the deck jumps back, the fader holds where it is until the deck
+        catches up. If the deck is already at or past seconds, the fader
+        jumps straight to end.
+
+        Blocks until the deck reaches seconds, so it keeps waiting while the
+        deck is paused. Doesn't wait for Mixxx to confirm.
 
         Args:
             start: Fader position to fade from, from 0.0 (silent) to 1.0 (full).
             end: Fader position to fade to, from 0.0 to 1.0.
-            duration: How long the fade takes, in seconds. 0 jumps straight
-                to end.
+            seconds: Position in the track, in track-time seconds, where the
+                fade ends, such as a hotcue's position.
 
         Raises:
-            ValueError: start or end is outside 0.0 to 1.0, or duration is
-                negative. Nothing is sent.
+            RuntimeError: The deck is empty, or its position isn't known yet.
+            ValueError: start or end is outside 0.0 to 1.0, or seconds is
+                below 0 or past the end of the track. Nothing is sent.
         """
         if not 0.0 <= start <= 1.0:
             raise ValueError(f"start must be from 0.0 to 1.0, got {start!r}")
         if not 0.0 <= end <= 1.0:
             raise ValueError(f"end must be from 0.0 to 1.0, got {end!r}")
-        if duration < 0:
-            raise ValueError(f"duration must be 0 or more, got {duration!r}")
+        begin = self.position
+        if begin is None:
+            raise RuntimeError(f"deck {self._deck} has no track to fade along")
+        if not 0 <= seconds <= self.length:
+            raise ValueError(
+                f"seconds must be from 0 to {self.length}, the track's length, "
+                f"got {seconds!r}"
+            )
 
-        # How often fade moves the fader, in seconds
-        steps = max(1, round(duration / 0.02))
-        began = time.monotonic()
         self.set_volume(start)
-
-        # Each step sleeps until its own time, measured from
-        # when the fade began
-        for step in range(1, steps + 1):
-            time.sleep(max(0.0, began + duration * step / steps - time.monotonic()))
-            self.set_volume(start + (end - start) * step / steps)
+        sent = start
+        # Only ever moves forward, so a jump back holds the fader
+        progress = 0.0
+        position = begin
+        while position is None or position < seconds:
+            if position is not None:
+                progress = max(progress, (position - begin) / (seconds - begin))
+                volume = start + (end - start) * progress
+                if volume != sent:
+                    self.set_volume(volume)
+                    sent = volume
+            time.sleep(_FADE_STEP)
+            position = self.position
+        self.set_volume(end)
 
     @property
     def volume(self):
