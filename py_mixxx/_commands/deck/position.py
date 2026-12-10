@@ -1,5 +1,12 @@
 from ..._controls import Range, Reading
 
+# A jump counts as confirmed once the deck reads within a beat plus this many
+# seconds of the target. Quantize can move the landing by up to a beat, and the
+# deck keeps playing between the jump and Mixxx's report.
+_JUMP_SLACK = 0.25
+# Seconds to wait for Mixxx to report a jump
+_JUMP_TIMEOUT = 2.0
+
 COMMANDS = dict(
     position=Range("playposition", 0.0, 1.0, cc=0),
 )
@@ -20,7 +27,8 @@ class Position:
         Seconds are in track time. The jump lands within about 1/16000 of
         the track's length of the target. With quantize on and the deck
         playing, Mixxx keeps the position within the beat, so the jump may not
-        land exactly on the target. Doesn't wait for Mixxx to confirm.
+        land exactly on the target. Waits until Mixxx reports the deck near
+        the target, so position reads the new place straight after.
 
         Args:
             seconds: Seconds from the start of the track, from 0 to its length.
@@ -28,6 +36,7 @@ class Position:
         Raises:
             RuntimeError: The deck is empty, or its length isn't known yet.
             ValueError: seconds is below 0 or past the end of the track.
+            TimeoutError: Mixxx doesn't report the jump within 2 seconds.
         """
         length = self.length
         if length is None:
@@ -38,6 +47,17 @@ class Position:
                 f"got {seconds!r}"
             )
         self._commands.position.set(min(seconds / length, 1.0))
+        self._wait_for_jump(seconds)
+
+    def _wait_for_jump(self, target):
+        # Without this, position still reads the old place for a moment, and
+        # anything measured from it, like fade_until, starts from there.
+        tolerance = (self.beat_length or 0.0) + _JUMP_SLACK
+        self._connection.wait(
+            lambda: (p := self.position) is not None and abs(p - target) <= tolerance,
+            _JUMP_TIMEOUT,
+            f"deck {self._deck} to jump to {target} s",
+        )
 
     @property
     def duration(self):

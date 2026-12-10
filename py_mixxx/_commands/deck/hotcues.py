@@ -88,18 +88,20 @@ class Hotcues(_Slots):
         """Jump to a hotcue, keeping the deck playing or paused as it is.
 
         With quantize on and the deck playing, Mixxx keeps the position within
-        the beat, so the jump may not land exactly on the hotcue. Doesn't wait
-        for Mixxx to confirm.
+        the beat, so the jump may not land exactly on the hotcue. Waits until
+        Mixxx reports the deck near the hotcue, so position reads the new
+        place straight after.
 
         Args:
             number: The hotcue, from 1 to 8.
 
         Returns:
-            True if the jump was sent. False if the slot doesn't hold a
+            True if the jump was made. False if the slot doesn't hold a
             hotcue, the deck is empty, or the slot's type is unknown.
 
         Raises:
             ValueError: number isn't an int from 1 to 8.
+            TimeoutError: Mixxx doesn't report the jump within 2 seconds.
         """
         return self._go_to_hotcue(number, "goto")
 
@@ -107,18 +109,20 @@ class Hotcues(_Slots):
         """Jump to a hotcue and play from it.
 
         With quantize on and the deck playing, Mixxx keeps the position within
-        the beat, so the jump may not land exactly on the hotcue. Doesn't wait
-        for Mixxx to confirm.
+        the beat, so the jump may not land exactly on the hotcue. Waits until
+        Mixxx reports the deck near the hotcue, so position reads the new
+        place straight after.
 
         Args:
             number: The hotcue, from 1 to 8.
 
         Returns:
-            True if the jump was sent. False if the slot doesn't hold a
+            True if the jump was made. False if the slot doesn't hold a
             hotcue, the deck is empty, or the slot's type is unknown.
 
         Raises:
             ValueError: number isn't an int from 1 to 8.
+            TimeoutError: Mixxx doesn't report the jump within 2 seconds.
         """
         return self._go_to_hotcue(number, "gotoandplay")
 
@@ -149,5 +153,8 @@ class Hotcues(_Slots):
         check_number(number, "hotcue")
         if not self._slot_has(number, TYPE_HOTCUE):
             return False
+        target = self._slot_reading(number, "position")
         self._fire(number, action)
+        if target is not None:
+            self._wait_for_jump(target)
         return True

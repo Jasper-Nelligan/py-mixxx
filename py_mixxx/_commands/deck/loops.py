@@ -166,31 +166,36 @@ class Loops(_Slots):
         Doesn't change whether the deck is playing. A paused deck stays paused
         at the start of the loop, with the loop on and ready to play.
         With quantize on and the deck playing, Mixxx keeps the position within
-        the beat, so the jump may not land exactly on the loop's start.
-        Doesn't wait for Mixxx to confirm.
+        the beat, so the jump may not land exactly on the loop's start. Waits
+        until Mixxx reports the deck near the loop's start, so position reads
+        the new place straight after.
 
         Args:
             number: The loop, from 1 to 8.
 
         Returns:
-            True if the commands were sent. False if the slot doesn't hold a
+            True if the jump was made. False if the slot doesn't hold a
             saved loop, the deck is empty, or the slot's type is unknown.
 
         Raises:
             ValueError: number isn't an int from 1 to 8.
+            TimeoutError: Mixxx doesn't report the jump within 2 seconds.
         """
         slot = _slot(number)
         if not self._slot_has(slot, TYPE_LOOP):
             return False
+        target = self._slot_reading(slot, "position")
         if self.is_playing:
             self._fire(slot, "gotoandloop")
-            return True
-        # Read before goto, which doesn't change it. cueloop toggles, so it
-        # would turn off a loop that is already on.
-        active = self._slot_reading(slot, "status") == STATUS_ACTIVE
-        self._fire(slot, "goto")
-        if not active:
-            self._fire(slot, "cueloop")
+        else:
+            # Read before goto, which doesn't change it. cueloop toggles, so it
+            # would turn off a loop that is already on.
+            active = self._slot_reading(slot, "status") == STATUS_ACTIVE
+            self._fire(slot, "goto")
+            if not active:
+                self._fire(slot, "cueloop")
+        if target is not None:
+            self._wait_for_jump(target)
         return True
 
     def exit_loop(self):

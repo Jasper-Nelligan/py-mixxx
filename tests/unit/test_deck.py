@@ -177,6 +177,10 @@ class Recorder:
     def send(self, kind, **fields):
         self.sent.append((kind, fields))
 
+    def wait(self, predicate, timeout, what):
+        if not predicate():
+            raise TimeoutError(f"timed out waiting for {what}")
+
 
 @pytest.mark.parametrize(
     "side, value", [("left", 0), ("center", 1), ("centre", 1), ("right", 2)]
@@ -866,6 +870,7 @@ def test_key_readings(prop, number):
 def test_seek_sends_the_fraction_of_the_track():
     connection = Recorder()
     connection.state[Deck._readings.length, 2] = 200.0
+    connection.state[Deck._readings.position, 2] = 0.25
     Deck(connection, 2).seek(50)
     number = Deck._commands.position.number
     step = RANGE_STEPS // 4
@@ -886,8 +891,34 @@ def test_seek_sends_the_fraction_of_the_track():
 def test_seek_reaches_both_ends(seconds):
     connection = Recorder()
     connection.state[Deck._readings.length, 1] = 200.0
+    connection.state[Deck._readings.position, 1] = seconds / 200.0
     Deck(connection, 1).seek(seconds)
     assert len(connection.sent) == 2
+
+
+@pytest.mark.parametrize(
+    "position, bpm, confirmed",
+    [
+        (50.2, None, True),
+        (50.4, None, False),
+        (50.7, 120.0, True),
+        (50.8, 120.0, False),
+        (10.0, None, False),
+    ],
+)
+def test_seek_waits_until_mixxx_reports_the_jump(position, bpm, confirmed):
+    connection = Recorder()
+    connection.state[Deck._readings.length, 1] = 200.0
+    connection.state[Deck._readings.position, 1] = position / 200.0
+    if bpm is not None:
+        connection.state[Deck._readings.is_loaded, 1] = True
+        connection.state[Deck._readings.file_bpm, 1] = bpm
+    deck = Deck(connection, 1)
+    if confirmed:
+        deck.seek(50)
+    else:
+        with pytest.raises(TimeoutError, match="jump to 50 s"):
+            deck.seek(50)
 
 
 @pytest.mark.parametrize("seconds", [-0.1, 200.1])
@@ -964,9 +995,12 @@ def test_cue(loaded, cue, expected):
 # -- hotcues and loops -----------------------------------------------------------
 
 
-def slot_recorder(slot, slot_type, status=1, playing=False, loaded=True):
+def slot_recorder(slot, slot_type, status=1, playing=False, loaded=True, at=12.5):
+    """A deck 1 with a slot at 12.5 s, reading the deck at `at` seconds."""
     connection = Recorder()
     readings = Deck._readings
+    connection.state[readings.length, 1] = 100.0
+    connection.state[readings.position, 1] = at / 100.0
     connection.state[readings.is_loaded, 1] = loaded
     connection.state[readings.is_playing, 1] = playing
     connection.state[getattr(readings, f"hotcue_{slot}_type"), 1] = slot_type
@@ -993,6 +1027,17 @@ def fired(connection):
 def test_go_to_hotcue(method, command):
     connection = slot_recorder(3, 1)
     assert getattr(Deck(connection, 1), method)(3) is True
+    assert fired(connection) == [f"hotcue_3_{command}"]
+
+
+@pytest.mark.parametrize(
+    "method, command",
+    [("jump_to_hotcue", "goto"), ("play_from_hotcue", "gotoandplay")],
+)
+def test_go_to_hotcue_waits_until_mixxx_reports_the_jump(method, command):
+    connection = slot_recorder(3, 1, at=0.0)
+    with pytest.raises(TimeoutError, match="jump to 12.5 s"):
+        getattr(Deck(connection, 1), method)(3)
     assert fired(connection) == [f"hotcue_3_{command}"]
 
 
@@ -1068,6 +1113,13 @@ def test_jump_to_loop_while_playing():
     connection = slot_recorder(16, 4, playing=True)
     assert Deck(connection, 1).jump_to_loop(8) is True
     assert fired(connection) == ["hotcue_16_gotoandloop"]
+
+
+@pytest.mark.parametrize("playing", [True, False])
+def test_jump_to_loop_waits_until_mixxx_reports_the_jump(playing):
+    connection = slot_recorder(9, 4, playing=playing, at=0.0)
+    with pytest.raises(TimeoutError, match="jump to 12.5 s"):
+        Deck(connection, 1).jump_to_loop(1)
 
 
 @pytest.mark.parametrize(
