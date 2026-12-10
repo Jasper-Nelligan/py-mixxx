@@ -239,6 +239,27 @@ def test_load_file_name_not_in_the_library(tmp_path):
     assert mixxx.loads == 0
 
 
+def test_load_file_name_not_in_the_library_suggests_close_names(tmp_path):
+    mixxx, loader, library = make_library(tmp_path, UNIQUE)
+    avicii = str(tmp_path / "City Lights - Avicii.mp3")
+    library[1] = Track(1, 1, "City", "", 40.0, avicii)
+    library[2] = Track(2, 2, "Lights", "", 50.0, str(tmp_path / "City Light.mp3"))
+    with pytest.raises(LoadError, match="Did you mean") as error:
+        loader.load_file_name(mixxx, "city lights")
+    message = str(error.value)
+    # A name containing the one given comes before one that is only similar.
+    assert message.index("City Lights - Avicii.mp3") < message.index("City Light.mp3")
+    assert "0.mp3" not in message
+    assert mixxx.loads == 0
+
+
+def test_load_file_name_not_in_the_library_with_nothing_close(tmp_path):
+    mixxx, loader, _ = make_library(tmp_path, UNIQUE)
+    with pytest.raises(LoadError) as error:
+        loader.load_file_name(mixxx, "completely different")
+    assert "Did you mean" not in str(error.value)
+
+
 def test_load_file_name_shared_by_two_tracks(tmp_path):
     mixxx, loader, library = make_library(tmp_path, UNIQUE)
     library[2] = Track(2, 2, "Track 2", "", 50.0, str(tmp_path / "other" / "1.mp3"))

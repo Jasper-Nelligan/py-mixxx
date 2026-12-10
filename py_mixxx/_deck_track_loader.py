@@ -6,6 +6,7 @@ When it's unknown, it is worked out by loading tracks and comparing their durati
 """
 
 import sqlite3
+from difflib import SequenceMatcher
 from pathlib import PureWindowsPath
 
 from ._errors import LoadError, TracksError
@@ -51,9 +52,11 @@ class DeckTrackLoader:
                 track for track, path in files if path.stem.casefold() == wanted
             ]
         if not matches:
-            raise LoadError(
-                f"No track in your Mixxx library has the file name {name!r}"
-            )
+            message = f"No track in your Mixxx library has the file name {name!r}"
+            close = _close_file_names(wanted, [path for _, path in files])
+            if close:
+                message += ". Did you mean:\n" + "\n".join(f"  {c}" for c in close)
+            raise LoadError(message)
         if len(matches) > 1:
             locations = "\n".join(f"  {track.location}" for track in matches)
             types = {PureWindowsPath(t.location).suffix.casefold() for t in matches}
@@ -135,3 +138,29 @@ class DeckTrackLoader:
                 return (candidates[0] + step) % count
 
         raise LoadError("Could not determine the current track")
+
+
+_MAX_CLOSE_NAMES = 5
+_CLOSE_RATIO = 0.6  # difflib's usual cutoff for a close match
+
+
+def _close_file_names(wanted, paths):
+    """Return the file names most like the wanted one, best first.
+
+    A name that contains the wanted one, like "song - artist.mp3" for "song",
+    comes first. The file type is left out when comparing, as it may be when loading.
+    """
+    scored = []
+    for path in paths:
+        name = path.name.casefold()
+        if wanted in name:
+            score = 2.0  # beats any ratio, which is at most 1
+        else:
+            score = max(
+                SequenceMatcher(None, wanted, name).ratio(),
+                SequenceMatcher(None, wanted, path.stem.casefold()).ratio(),
+            )
+        if score >= _CLOSE_RATIO:
+            scored.append((-score, path.name))
+    names = dict.fromkeys(name for _, name in sorted(scored))  # drops repeats
+    return list(names)[:_MAX_CLOSE_NAMES]
