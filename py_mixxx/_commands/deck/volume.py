@@ -1,3 +1,5 @@
+import time
+
 from ..._controls import Fader, Reading, Switch
 
 COMMANDS = dict(
@@ -30,6 +32,41 @@ class Volume:
             ValueError: position is outside 0.0 to 1.0.
         """
         self._commands.volume.set(position)
+
+    def fade(self, start, end, duration):
+        """Fade the deck's channel fader smoothly from start to end.
+
+        Jumps the fader to start, then moves it in small even steps so it
+        reaches end after duration seconds. A shorter duration fades faster.
+        Blocks until the fade is done. Doesn't wait for Mixxx to confirm.
+
+        Args:
+            start: Fader position to fade from, from 0.0 (silent) to 1.0 (full).
+            end: Fader position to fade to, from 0.0 to 1.0.
+            duration: How long the fade takes, in seconds. 0 jumps straight
+                to end.
+
+        Raises:
+            ValueError: start or end is outside 0.0 to 1.0, or duration is
+                negative. Nothing is sent.
+        """
+        if not 0.0 <= start <= 1.0:
+            raise ValueError(f"start must be from 0.0 to 1.0, got {start!r}")
+        if not 0.0 <= end <= 1.0:
+            raise ValueError(f"end must be from 0.0 to 1.0, got {end!r}")
+        if duration < 0:
+            raise ValueError(f"duration must be 0 or more, got {duration!r}")
+
+        # How often fade moves the fader, in seconds
+        steps = max(1, round(duration / 0.02))
+        began = time.monotonic()
+        self.set_volume(start)
+
+        # Each step sleeps until its own time, measured from
+        # when the fade began
+        for step in range(1, steps + 1):
+            time.sleep(max(0.0, began + duration * step / steps - time.monotonic()))
+            self.set_volume(start + (end - start) * step / steps)
 
     @property
     def volume(self):

@@ -1,6 +1,6 @@
 import pytest
 
-from py_mixxx._commands.deck import Deck, loading
+from py_mixxx._commands.deck import Deck, loading, volume
 from py_mixxx._controls import Hundredths, Range
 from py_mixxx._protocol import RANGE_LSB_OFFSET, RANGE_STEPS
 
@@ -476,6 +476,46 @@ def test_set_volume_rejects_positions_past_the_ends(position):
     connection = Recorder()
     with pytest.raises(ValueError, match="must be from 0.0 to 1.0"):
         Deck(connection, 2).set_volume(position)
+    assert connection.sent == []
+
+
+def sent_volumes(connection):
+    number = Deck._commands.volume.number
+    ccs = sent_ccs(connection)
+    assert all(c == number for c, _ in ccs[::2])
+    return [
+        ((high << 7) | low) / RANGE_STEPS for (_, high), (_, low) in zip(ccs[::2], ccs[1::2])
+    ]
+
+
+def test_fade_can_go_down(monkeypatch):
+    monkeypatch.setattr(volume, "time", FakeClock())
+    connection = Recorder()
+    Deck(connection, 2).fade(1.0, 0.0, 0.1)
+    sent = sent_volumes(connection)
+    assert sent[0] == 1.0 and sent[-1] == 0.0
+    assert sent == sorted(sent, reverse=True)
+
+
+def test_fade_of_no_duration_jumps_to_the_end(monkeypatch):
+    monkeypatch.setattr(volume, "time", FakeClock())
+    connection = Recorder()
+    Deck(connection, 2).fade(0.0, 1.0, 0)
+    assert sent_volumes(connection) == [0.0, 1.0]
+
+
+@pytest.mark.parametrize(
+    "args, message",
+    [
+        ((-0.1, 1.0, 1.0), "start must be from 0.0 to 1.0"),
+        ((0.0, 1.1, 1.0), "end must be from 0.0 to 1.0"),
+        ((0.0, 1.0, -1.0), "duration must be 0 or more"),
+    ],
+)
+def test_fade_rejects_bad_arguments(args, message):
+    connection = Recorder()
+    with pytest.raises(ValueError, match=message):
+        Deck(connection, 2).fade(*args)
     assert connection.sent == []
 
 
