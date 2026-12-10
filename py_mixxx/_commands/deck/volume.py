@@ -7,6 +7,9 @@ _FADE_STEP = 0.02
 # Track-time seconds the deck may move beyond what its speed allows before
 # fade_until takes it as a jump. Covers uneven reports and speed changes.
 _LEAP_SLACK = 0.5
+# Seconds after fade_until begins in which a jump forward is taken as one that
+# Mixxx hadn't reported yet. Its next report or two, about 70 ms apart, show it.
+_STALE_WINDOW = 0.25
 
 COMMANDS = dict(
     volume=Fader("volume", cc=8),
@@ -50,10 +53,12 @@ class Volume:
         often.
 
         If the deck jumps back, the fader holds where it is until the deck
-        catches up. If it jumps forward, the fade carries on from the fader's
-        current position over what is left, rather than leaping ahead. That
-        includes a jump Mixxx hadn't reported yet when the fade began. If the
-        deck is already at or past seconds, the fader jumps straight to end.
+        catches up. If it jumps forward, the fader skips ahead with it. The
+        exception is a jump made just before the fade that Mixxx hadn't
+        reported yet: a jump forward in the fade's first 0.25 seconds is taken
+        as one, and the fade runs from the fader's current position over what
+        is left, rather than leaping ahead. If the deck is already at or past
+        seconds, the fader jumps straight to end.
 
         Blocks until the deck reaches seconds, so it keeps waiting while the
         deck is paused. Doesn't wait for Mixxx to confirm.
@@ -87,13 +92,16 @@ class Volume:
         # Only ever moves forward, so a jump back holds the fader
         progress = 0.0
         position = last_position = begin
-        last_time = time.monotonic()
+        started = last_time = time.monotonic()
         while position is None or position < seconds:
             if position is not None:
                 now = time.monotonic()
-                if position - last_position > self._most_played(now - last_time):
-                    # A jump forward, often one Mixxx hadn't reported when the
-                    # fade began: fade on from here instead of leaping ahead.
+                if (
+                    now - started <= _STALE_WINDOW
+                    and position - last_position > self._most_played(now - last_time)
+                ):
+                    # The fade began on a position from before a jump that
+                    # Mixxx hadn't reported yet: fade from here instead.
                     begin, start, progress = position, sent, 0.0
                 last_position, last_time = position, now
                 progress = max(progress, (position - begin) / (seconds - begin))
