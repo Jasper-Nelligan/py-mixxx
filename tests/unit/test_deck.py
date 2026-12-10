@@ -907,7 +907,6 @@ def test_go_to_hotcue_needs_a_track():
     [
         "jump_to_hotcue",
         "play_from_hotcue",
-        "has_hotcue",
         "hotcue_position",
         "jump_to_loop",
         "has_loop",
@@ -923,17 +922,16 @@ def test_slot_numbers(method, number):
 
 
 @pytest.mark.parametrize(
-    "slot_type, loaded, has, position",
+    "slot_type, loaded, position",
     [
-        (1, True, True, 12.5),
-        (4, True, False, None),
-        (None, True, None, None),
-        (1, False, None, None),
+        (1, True, 12.5),
+        (4, True, None),
+        (None, True, None),
+        (1, False, None),
     ],
 )
-def test_hotcue_state(slot_type, loaded, has, position):
+def test_hotcue_position(slot_type, loaded, position):
     deck = Deck(slot_recorder(8, slot_type, loaded=loaded), 1)
-    assert deck.has_hotcue(8) is has
     if position is None:
         with pytest.raises(RuntimeError, match="no hotcue 8"):
             deck.hotcue_position(8)

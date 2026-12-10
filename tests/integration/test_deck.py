@@ -384,14 +384,11 @@ def test_main_cue(mx, deck):
 
 
 def test_hotcue_positions(deck):
-    assert deck.has_hotcue(1) is True
     assert deck.hotcue_position(1) == pytest.approx(1.0)
-    assert deck.has_hotcue(3) is True
     assert deck.hotcue_position(3) == pytest.approx(9.5)
 
 
 def test_empty_hotcue(mx, deck):
-    assert deck.has_hotcue(2) is False
     with pytest.raises(RuntimeError, match="no hotcue 2"):
         deck.hotcue_position(2)
     assert deck.jump_to_hotcue(2) is False

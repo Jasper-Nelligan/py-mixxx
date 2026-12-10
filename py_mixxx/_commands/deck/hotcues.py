@@ -122,22 +122,6 @@ class Hotcues(_Slots):
         """
         return self._go_to_hotcue(number, "gotoandplay")
 
-    def has_hotcue(self, number):
-        """Whether a hotcue is set in this slot of the deck's track.
-
-        Args:
-            number: The hotcue, from 1 to 8.
-
-        Returns:
-            True or False. None if the deck is empty or the slot's type is
-            unknown.
-
-        Raises:
-            ValueError: number isn't an int from 1 to 8.
-        """
-        check_number(number, "hotcue")
-        return self._slot_has(number, TYPE_HOTCUE)
-
     def hotcue_position(self, number):
         """Seconds from the start of the track to a hotcue.
 
@@ -153,8 +137,7 @@ class Hotcues(_Slots):
         Raises:
             ValueError: number isn't an int from 1 to 8.
             RuntimeError: The slot doesn't hold a hotcue, the deck is empty,
-                or the hotcue's position is unknown. Use has_hotcue to check
-                first.
+                or the hotcue's position is unknown.
         """
         check_number(number, "hotcue")
         position = self._slot_position(number, TYPE_HOTCUE)
