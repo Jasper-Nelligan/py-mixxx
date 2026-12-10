@@ -909,7 +909,6 @@ def test_go_to_hotcue_needs_a_track():
         "play_from_hotcue",
         "hotcue_position",
         "jump_to_loop",
-        "has_loop",
         "loop_position",
     ],
 )
@@ -940,17 +939,16 @@ def test_hotcue_position(slot_type, loaded, position):
 
 
 @pytest.mark.parametrize(
-    "slot_type, loaded, has, position",
+    "slot_type, loaded, position",
     [
-        (4, True, True, 12.5),
-        (1, True, False, None),
-        (None, True, None, None),
-        (4, False, None, None),
+        (4, True, 12.5),
+        (1, True, None),
+        (None, True, None),
+        (4, False, None),
     ],
 )
-def test_loop_state(slot_type, loaded, has, position):
+def test_loop_position(slot_type, loaded, position):
     deck = Deck(slot_recorder(9, slot_type, loaded=loaded), 1)
-    assert deck.has_loop(1) is has
     assert deck.loop_position(1) == position
 
 

@@ -443,7 +443,6 @@ def test_beat_loop(mx, deck):
 
 
 def test_beat_loop_leaves_a_saved_loop_alone(mx, deck):
-    assert deck.has_loop(1) is True
     assert deck.loop_position(1) == pytest.approx(4.0)
     play(mx, 1)
     assert deck.jump_to_loop(1) is True

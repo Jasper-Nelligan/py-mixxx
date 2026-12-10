@@ -212,21 +212,6 @@ class Loops(_Slots):
         """Whether a loop is on: True or False. None if unknown."""
         return self._readings.is_looping
 
-    def has_loop(self, number):
-        """Whether a saved loop is set in this slot of the deck's track.
-
-        Args:
-            number: The loop, from 1 to 8.
-
-        Returns:
-            True or False. None if the deck is empty or the slot's type is
-            unknown.
-
-        Raises:
-            ValueError: number isn't an int from 1 to 8.
-        """
-        return self._slot_has(_slot(number), TYPE_LOOP)
-
     def loop_position(self, number):
         """Seconds from the start of the track to the start of a saved loop.
 
