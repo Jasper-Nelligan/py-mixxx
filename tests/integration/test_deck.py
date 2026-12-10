@@ -392,7 +392,8 @@ def test_hotcue_positions(deck):
 
 def test_empty_hotcue(mx, deck):
     assert deck.has_hotcue(2) is False
-    assert deck.hotcue_position(2) is None
+    with pytest.raises(RuntimeError, match="no hotcue 2"):
+        deck.hotcue_position(2)
     assert deck.jump_to_hotcue(2) is False
     assert deck.play_from_hotcue(2) is False
     time.sleep(SETTLE)

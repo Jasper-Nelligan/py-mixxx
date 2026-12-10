@@ -934,7 +934,11 @@ def test_slot_numbers(method, number):
 def test_hotcue_state(slot_type, loaded, has, position):
     deck = Deck(slot_recorder(8, slot_type, loaded=loaded), 1)
     assert deck.has_hotcue(8) is has
-    assert deck.hotcue_position(8) == position
+    if position is None:
+        with pytest.raises(RuntimeError, match="no hotcue 8"):
+            deck.hotcue_position(8)
+    else:
+        assert deck.hotcue_position(8) == position
 
 
 @pytest.mark.parametrize(

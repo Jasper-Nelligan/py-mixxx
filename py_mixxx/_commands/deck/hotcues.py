@@ -148,14 +148,19 @@ class Hotcues(_Slots):
             number: The hotcue, from 1 to 8.
 
         Returns:
-            The hotcue's position as a float, or None if the slot doesn't hold
-            a hotcue, the deck is empty, or it is unknown.
+            The hotcue's position as a float.
 
         Raises:
             ValueError: number isn't an int from 1 to 8.
+            RuntimeError: The slot doesn't hold a hotcue, the deck is empty,
+                or the hotcue's position is unknown. Use has_hotcue to check
+                first.
         """
         check_number(number, "hotcue")
-        return self._slot_position(number, TYPE_HOTCUE)
+        position = self._slot_position(number, TYPE_HOTCUE)
+        if position is None:
+            raise RuntimeError(f"loaded track has no hotcue {number}")
+        return position
 
     def _go_to_hotcue(self, number, action):
         check_number(number, "hotcue")
