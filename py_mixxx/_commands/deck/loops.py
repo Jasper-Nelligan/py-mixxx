@@ -222,10 +222,14 @@ class Loops(_Slots):
             number: The loop, from 1 to 8.
 
         Returns:
-            The loop's start as a float, or None if the slot doesn't hold a
-            saved loop, the deck is empty, or it is unknown.
+            The loop's start as a float.
 
         Raises:
             ValueError: number isn't an int from 1 to 8.
+            RuntimeError: The slot doesn't hold a saved loop, the deck is
+                empty, or the loop's position is unknown.
         """
-        return self._slot_position(_slot(number), TYPE_LOOP)
+        position = self._slot_position(_slot(number), TYPE_LOOP)
+        if position is None:
+            raise RuntimeError(f"loaded track has no saved loop {number}")
+        return position

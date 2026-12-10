@@ -949,7 +949,11 @@ def test_hotcue_position(slot_type, loaded, position):
 )
 def test_loop_position(slot_type, loaded, position):
     deck = Deck(slot_recorder(9, slot_type, loaded=loaded), 1)
-    assert deck.loop_position(1) == position
+    if position is None:
+        with pytest.raises(RuntimeError, match="no saved loop 1"):
+            deck.loop_position(1)
+    else:
+        assert deck.loop_position(1) == position
 
 
 def test_jump_to_loop_while_playing():
