@@ -398,6 +398,17 @@ def test_bpms(prop, loaded, bpm, expected):
 
 
 @pytest.mark.parametrize(
+    "loaded, file_bpm, expected",
+    [(False, 120.0, None), (True, 0.0, None), (True, 120.0, 0.5)],
+)
+def test_beat_length(loaded, file_bpm, expected):
+    connection = Recorder()
+    connection.state[Deck._readings.is_loaded, 1] = loaded
+    connection.state[Deck._readings.file_bpm, 1] = file_bpm
+    assert Deck(connection, 1).beat_length == expected
+
+
+@pytest.mark.parametrize(
     "prop, value",
     [
         ("tempo_slider", -1.0),

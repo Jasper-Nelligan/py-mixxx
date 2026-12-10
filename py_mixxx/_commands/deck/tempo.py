@@ -141,6 +141,21 @@ class Tempo:
         return self._readings.file_bpm or None
 
     @property
+    def beat_length(self):
+        """How long one beat lasts, in track-time seconds.
+
+        Worked out from file_bpm, so it is in the same seconds as position and
+        doesn't change with the deck's speed. Add it to a position to find
+        the position a beat later.
+
+        Returns:
+            A float, or None if unknown, the deck is empty or the track has no
+            BPM.
+        """
+        file_bpm = self.file_bpm
+        return None if file_bpm is None else 60.0 / file_bpm
+
+    @property
     def speed(self):
         """How fast the deck plays compared with the track's original speed.
 
