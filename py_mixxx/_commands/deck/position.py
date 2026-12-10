@@ -89,7 +89,7 @@ class Position:
         position = self.position
         return None if position is None else self.length - position
 
-    def wait_position(self, seconds, timeout=None):
+    def wait_until(self, seconds, timeout=None):
         """Pause the script until the deck reaches this position.
 
         Args:
@@ -106,7 +106,7 @@ class Position:
             f"deck {self._deck} to reach {seconds} s",
         )
 
-    def wait_time_left(self, seconds, timeout=None):
+    def wait_until_time_left(self, seconds, timeout=None):
         """Pause the script until the deck has this many seconds or less left.
 
         Args:

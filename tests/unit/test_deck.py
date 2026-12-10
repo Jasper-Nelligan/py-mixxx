@@ -147,23 +147,23 @@ def test_deck_that_cannot_be_emptied(mixxx, deck, ignored, what):
 
 def test_waits_return_when_reached(mixxx, deck):
     mixxx.report(loaded=True, position=0.75)
-    deck.wait_position(75, timeout=1)
-    deck.wait_time_left(25, timeout=1)
+    deck.wait_until(75, timeout=1)
+    deck.wait_until_time_left(25, timeout=1)
 
 
 def test_waits_time_out_when_not_reached(mixxx, deck):
     mixxx.report(loaded=True, position=0.75)
     with pytest.raises(TimeoutError, match="to reach 76 s"):
-        deck.wait_position(76, timeout=1)
+        deck.wait_until(76, timeout=1)
     with pytest.raises(TimeoutError, match="to have 24 s left"):
-        deck.wait_time_left(24, timeout=1)
+        deck.wait_until_time_left(24, timeout=1)
 
 
 def test_waits_time_out_while_empty(deck):
     with pytest.raises(TimeoutError):
-        deck.wait_position(0, timeout=1)
+        deck.wait_until(0, timeout=1)
     with pytest.raises(TimeoutError):
-        deck.wait_time_left(1000, timeout=1)
+        deck.wait_until_time_left(1000, timeout=1)
 
 
 # -- crossfader side --------------------------------------------------------------

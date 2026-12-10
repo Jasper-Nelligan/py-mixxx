@@ -23,7 +23,7 @@ def test_play_and_pause(mx, deck):
     assert deck.is_playing is False
 
     play(mx, 1)
-    deck.wait_position(1, timeout=10)
+    deck.wait_until(1, timeout=10)
     deck.pause()
     wait_until(mx, lambda: not deck.is_playing, "deck 1 to pause")
     time.sleep(0.5)  # for the last position to arrive
@@ -35,15 +35,15 @@ def test_play_and_pause(mx, deck):
     assert deck.time_left == pytest.approx(DURATION - position, abs=0.1)
 
 
-def test_wait_position(deck):
+def test_wait_until(deck):
     deck.play()
-    deck.wait_position(2, timeout=10)
+    deck.wait_until(2, timeout=10)
     assert 2 <= deck.position < 4
 
 
-def test_wait_time_left(deck):
+def test_wait_until_time_left(deck):
     deck.play()
-    deck.wait_time_left(DURATION - 2, timeout=10)
+    deck.wait_until_time_left(DURATION - 2, timeout=10)
     assert DURATION - 4 < deck.time_left <= DURATION - 2
 
 
@@ -109,10 +109,10 @@ def test_beat_sync_lines_up_beats(mx, deck):
     deck.quantize()
     wait_until(mx, lambda: deck.is_quantized, "quantize to turn on")
     play(mx, 2)
-    other.wait_position(1, timeout=10)
+    other.wait_until(1, timeout=10)
     deck.seek(0.25)  # a quarter of a 120 BPM beat out of step with deck 2
     play(mx, 1)
-    deck.wait_position(1, timeout=10)
+    deck.wait_until(1, timeout=10)
 
     deck.beat_sync()
     time.sleep(SETTLE)
@@ -376,7 +376,7 @@ def test_main_cue(mx, deck):
     deck.jump_to_cue(play=True)
     wait_until(mx, lambda: deck.is_playing, "deck 1 to play from the cue")
 
-    deck.wait_position(cue + 1, timeout=10)
+    deck.wait_until(cue + 1, timeout=10)
     deck.jump_to_cue(play=False)
     wait_until(mx, lambda: not deck.is_playing, "deck 1 to stop at the cue")
     time.sleep(SETTLE)
@@ -409,21 +409,21 @@ def test_jump_to_hotcue(mx, deck):
 def test_play_from_hotcue(mx, deck):
     assert deck.play_from_hotcue(1) is True
     wait_until(mx, lambda: deck.is_playing, "deck 1 to play from the hotcue")
-    deck.wait_position(2.0, timeout=10)
+    deck.wait_until(2.0, timeout=10)
     assert deck.position < 3.0
 
 
 def test_jump_to_hotcue_while_playing(mx, deck):
     play(mx, 1)
-    deck.wait_position(2, timeout=10)
+    deck.wait_until(2, timeout=10)
     assert deck.jump_to_hotcue(3) is True
-    deck.wait_position(9.5, timeout=5)
+    deck.wait_until(9.5, timeout=5)
     assert deck.is_playing is True
 
 
 def test_beat_loop(mx, deck):
     play(mx, 1)
-    deck.wait_position(1, timeout=10)
+    deck.wait_until(1, timeout=10)
     assert deck.start_loop(1) is True
     wait_until(mx, lambda: deck.is_looping, "the loop to turn on")
 
@@ -453,7 +453,7 @@ def test_beat_loop_leaves_a_saved_loop_alone(mx, deck):
 
     # The saved loop is 4 beats, 4.0-6.0 s. A 1-beat loop that resized it would
     # keep the deck in 4.0-4.5 s; a new one keeps it near where it started.
-    deck.wait_position(4.8, timeout=5)
+    deck.wait_until(4.8, timeout=5)
     assert deck.start_loop(1) is True
     wait_until(
         mx, lambda: deck._readings.hotcue_9_status != 2, "the saved loop to turn off"
@@ -470,7 +470,7 @@ def test_beat_loop_leaves_a_saved_loop_alone(mx, deck):
 
 def test_loop_roll(mx, deck):
     play(mx, 1)
-    deck.wait_position(1, timeout=10)
+    deck.wait_until(1, timeout=10)
     assert deck.start_roll(1) is True
     wait_until(mx, lambda: deck.is_looping, "the roll to start")
     start = time.monotonic()
