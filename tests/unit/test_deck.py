@@ -491,12 +491,13 @@ def sent_volumes(connection):
 class PlayingClock(FakeClock):
     """A clock whose sleeps move deck 2 through a 100 s track."""
 
-    def __init__(self, connection, position, speed=1.0):
+    def __init__(self, connection, position, speed=1.0, volume=0.0):
         super().__init__()
         self.state = connection.state
         self.speed = speed
         self.state[Deck._readings.length, 2] = 100.0
         self.state[Deck._readings.position, 2] = position / 100.0
+        self.state[Deck._readings.volume, 2] = volume
 
     def sleep(self, seconds):
         super().sleep(seconds)
@@ -505,11 +506,12 @@ class PlayingClock(FakeClock):
 
 def test_fade_until_follows_the_position(monkeypatch):
     connection = Recorder()
-    clock = PlayingClock(connection, position=10.0, speed=2.0)
+    clock = PlayingClock(connection, position=10.0, speed=2.0, volume=0.8)
     monkeypatch.setattr(volume, "time", clock)
-    Deck(connection, 2).fade_until(1.0, 0.0, 14.0)
+    Deck(connection, 2).fade_until(0.0, 14.0)
     sent = sent_volumes(connection)
-    assert sent[0] == 1.0 and sent[-1] == 0.0
+    # Starts from the fader's current position without jumping to it
+    assert 0.7 < sent[0] < 0.8 and sent[-1] == 0.0
     assert sent == sorted(sent, reverse=True)
     # 4 s of track at double speed
     assert clock.now - START == pytest.approx(2.0, abs=0.05)
@@ -529,7 +531,7 @@ def test_fade_until_holds_when_the_deck_jumps_back(monkeypatch):
 
     clock.sleep = sleep
     monkeypatch.setattr(volume, "time", clock)
-    Deck(connection, 2).fade_until(0.0, 1.0, 12.0)
+    Deck(connection, 2).fade_until(1.0, 12.0)
     sent = sent_volumes(connection)
     assert sent == sorted(sent)
     assert sent[-1] == 1.0
@@ -538,17 +540,25 @@ def test_fade_until_holds_when_the_deck_jumps_back(monkeypatch):
 def test_fade_until_a_position_already_passed_jumps_to_the_end(monkeypatch):
     connection = Recorder()
     monkeypatch.setattr(volume, "time", PlayingClock(connection, position=20.0))
-    Deck(connection, 2).fade_until(0.0, 1.0, 10.0)
-    assert sent_volumes(connection) == [0.0, 1.0]
+    Deck(connection, 2).fade_until(1.0, 10.0)
+    assert sent_volumes(connection) == [1.0]
+
+
+def test_fade_until_with_an_unknown_fader_position():
+    connection = Recorder()
+    PlayingClock(connection, position=10.0)
+    del connection.state[Deck._readings.volume, 2]
+    with pytest.raises(RuntimeError, match="fader position isn't known"):
+        Deck(connection, 2).fade_until(1.0, 20.0)
+    assert connection.sent == []
 
 
 @pytest.mark.parametrize(
     "args, message",
     [
-        ((-0.1, 1.0, 20.0), "start must be from 0.0 to 1.0"),
-        ((0.0, 1.1, 20.0), "end must be from 0.0 to 1.0"),
-        ((0.0, 1.0, -1.0), "seconds must be from 0 to 100.0"),
-        ((0.0, 1.0, 101.0), "seconds must be from 0 to 100.0"),
+        ((1.1, 20.0), "end must be from 0.0 to 1.0"),
+        ((1.0, -1.0), "seconds must be from 0 to 100.0"),
+        ((1.0, 101.0), "seconds must be from 0 to 100.0"),
     ],
 )
 def test_fade_until_rejects_bad_arguments(args, message):
@@ -562,7 +572,7 @@ def test_fade_until_rejects_bad_arguments(args, message):
 def test_fade_until_on_an_empty_deck():
     connection = Recorder()
     with pytest.raises(RuntimeError, match="no track"):
-        Deck(connection, 2).fade_until(0.0, 1.0, 10.0)
+        Deck(connection, 2).fade_until(1.0, 10.0)
     assert connection.sent == []
 
 

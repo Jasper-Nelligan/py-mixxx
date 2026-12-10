@@ -36,14 +36,15 @@ class Volume:
         """
         self._commands.volume.set(position)
 
-    def fade_until(self, start, end, seconds):
-        """Fade the deck's channel fader from start to end as the track plays.
+    def fade_until(self, end, seconds):
+        """Fade the deck's channel fader to end as the track plays.
 
-        Jumps the fader to start, then moves it along with the deck's
-        position so it reaches end as the deck reaches seconds. Because it
-        follows the track rather than the clock, the fade lands on time at
-        any speed, and when the speed changes partway through. Mixxx reports
-        the position about 15 times a second, so the fader moves that often.
+        Starts from wherever the fader is now and moves it along with the
+        deck's position so it reaches end as the deck reaches seconds.
+        Because it follows the track rather than the clock, the fade lands on
+        time at any speed, and when the speed changes partway through. Mixxx
+        reports the position about 15 times a second, so the fader moves that
+        often.
 
         If the deck jumps back, the fader holds where it is until the deck
         catches up. If the deck is already at or past seconds, the fader
@@ -53,18 +54,16 @@ class Volume:
         deck is paused. Doesn't wait for Mixxx to confirm.
 
         Args:
-            start: Fader position to fade from, from 0.0 (silent) to 1.0 (full).
-            end: Fader position to fade to, from 0.0 to 1.0.
+            end: Fader position to fade to, from 0.0 (silent) to 1.0 (full).
             seconds: Position in the track, in track-time seconds, where the
                 fade ends, such as a hotcue's position.
 
         Raises:
-            RuntimeError: The deck is empty, or its position isn't known yet.
-            ValueError: start or end is outside 0.0 to 1.0, or seconds is
-                below 0 or past the end of the track. Nothing is sent.
+            RuntimeError: The deck is empty, or its position or fader
+                position isn't known yet.
+            ValueError: end is outside 0.0 to 1.0, or seconds is below 0 or
+                past the end of the track. Nothing is sent.
         """
-        if not 0.0 <= start <= 1.0:
-            raise ValueError(f"start must be from 0.0 to 1.0, got {start!r}")
         if not 0.0 <= end <= 1.0:
             raise ValueError(f"end must be from 0.0 to 1.0, got {end!r}")
         begin = self.position
@@ -75,8 +74,10 @@ class Volume:
                 f"seconds must be from 0 to {self.length}, the track's length, "
                 f"got {seconds!r}"
             )
+        start = self.volume
+        if start is None:
+            raise RuntimeError(f"deck {self._deck}'s fader position isn't known yet")
 
-        self.set_volume(start)
         sent = start
         # Only ever moves forward, so a jump back holds the fader
         progress = 0.0
