@@ -1,3 +1,6 @@
+import threading
+import time
+
 from ..._controls import Hundredths, Range, Reading, Switch
 from ..._effects import effect_key
 
@@ -6,6 +9,15 @@ _UNIT = "[EffectRack1_EffectUnit{deck}]"
 _SLOT = "[EffectRack1_EffectUnit{deck}_Effect1]"
 # Sends the deck through the unit
 _ROUTE = "group_[Channel{deck}]_enable"
+
+# How often an effect fade checks the deck's position, in seconds
+_FADE_STEP = 0.02
+# Track-time seconds the deck may move beyond what its speed allows before
+# a fade takes it as a jump. Covers uneven reports and speed changes.
+_LEAP_SLACK = 0.5
+# Seconds after a fade begins in which a jump forward is taken as one that
+# Mixxx hadn't reported yet. Its next report or two, about 70 ms apart, show it.
+_STALE_WINDOW = 0.25
 
 COMMANDS = dict(
     loaded_effect=Hundredths("loaded_effect", cc=16, mid=17, lsb=18, group=_SLOT),
@@ -148,3 +160,111 @@ class Effects:
             unknown.
         """
         return self._readings.effect_mix
+
+    def fade_effect_until(self, seconds, *, knob=None, mix=None, wait=True):
+        """Turn the effect unit's main knob or mix knob as the track plays.
+
+        Only the knobs given are changed. Each starts from wherever it is now
+        and moves along with the deck's position, so it reaches its new
+        setting as the deck reaches seconds. Because it follows the track
+        rather than the clock, the fade lands on time at any speed, and when
+        the speed changes partway through. Mixxx reports the position about
+        15 times a second, so the knobs move that often.
+
+        Jumps are handled like fade_until: a jump back holds the knobs until
+        the deck catches up, a jump forward skips them ahead, and a jump made
+        just before the fade that Mixxx hadn't reported yet is faded from. If
+        the deck is already at or past seconds, the knobs jump straight to
+        their new settings.
+
+        By default, blocks until the deck reaches seconds, so it keeps waiting
+        while the deck is paused. With wait=False, the fade runs in the
+        background instead, so other fades can run alongside it. Doesn't wait
+        for Mixxx to confirm.
+
+        Args:
+            seconds: Position in the track, in track-time seconds, where the
+                fade ends, such as a hotcue's position.
+            knob: Setting to turn the main knob to, from 0.0 to 1.0.
+            mix: Setting to turn the mix knob to, from 0.0 (only the original
+                sound) to 1.0.
+            wait: True to block until the fade is done, False to return
+                straight away.
+
+        Returns:
+            None when wait is True. Otherwise the threading.Thread running
+            the fade: call its join() to wait for the fade to finish.
+
+        Raises:
+            TypeError: Neither knob nor mix was given.
+            RuntimeError: The deck is empty, or its position or a knob's
+                position isn't known yet.
+            ValueError: A setting is outside 0.0 to 1.0, or seconds is below
+                0 or past the end of the track. Nothing is sent.
+        """
+        knobs = [
+            (name, label, end)
+            for name, label, end in (
+                ("knob", "effect knob", knob),
+                ("mix", "effect mix knob", mix),
+            )
+            if end is not None
+        ]
+        if not knobs:
+            raise TypeError("fade_effect_until needs knob, mix or both")
+        for name, _, end in knobs:
+            if not 0.0 <= end <= 1.0:
+                raise ValueError(f"{name} must be from 0.0 to 1.0, got {end!r}")
+        begin = self.position
+        if begin is None:
+            raise RuntimeError(f"deck {self._deck} has no track to fade along")
+        if not 0 <= seconds <= self.length:
+            raise ValueError(
+                f"seconds must be from 0 to {self.length}, the track's length, "
+                f"got {seconds!r}"
+            )
+        fades = []
+        for name, label, end in knobs:
+            start = getattr(self, f"effect_{name}")
+            if start is None:
+                raise RuntimeError(f"deck {self._deck}'s {label} position isn't known yet")
+            fades.append((start, end, getattr(self._commands, f"effect_{name}").set))
+
+        if wait:
+            self._fade_effect(begin, seconds, fades)
+            return None
+        thread = threading.Thread(
+            target=self._fade_effect, args=(begin, seconds, fades), daemon=True
+        )
+        thread.start()
+        return thread
+
+    def _fade_effect(self, begin, seconds, knobs):
+        starts = [start for start, _, _ in knobs]
+        sent = list(starts)
+        # Only ever moves forward, so a jump back holds the knobs
+        progress = 0.0
+        position = last_position = begin
+        started = last_time = time.monotonic()
+        while position is None or position < seconds:
+            if position is not None:
+                now = time.monotonic()
+                most_played = (now - last_time) * max(self.speed or 1.0, 1.0)
+                if (
+                    now - started <= _STALE_WINDOW
+                    and position - last_position > most_played + _LEAP_SLACK
+                ):
+                    # The fade began on a position from before a jump that
+                    # Mixxx hadn't reported yet: fade from here instead.
+                    begin, starts, progress = position, list(sent), 0.0
+                last_position, last_time = position, now
+                progress = max(progress, (position - begin) / (seconds - begin))
+                for i, (_, end, set_value) in enumerate(knobs):
+                    value = starts[i] + (end - starts[i]) * progress
+                    if value != sent[i]:
+                        set_value(value)
+                        sent[i] = value
+            time.sleep(_FADE_STEP)
+            position = self.position
+        for _, end, set_value in knobs:
+            set_value(end)

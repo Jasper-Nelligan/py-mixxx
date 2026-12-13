@@ -1,3 +1,4 @@
+import threading
 import time
 
 from ..._controls import Fader, Reading, Switch
@@ -42,7 +43,7 @@ class Volume:
         """
         self._commands.volume.set(position)
 
-    def fade_until(self, end, seconds):
+    def fade_until(self, end, seconds, wait=True):
         """Fade the deck's channel fader to end as the track plays.
 
         Starts from wherever the fader is now and moves it along with the
@@ -60,13 +61,21 @@ class Volume:
         is left, rather than leaping ahead. If the deck is already at or past
         seconds, the fader jumps straight to end.
 
-        Blocks until the deck reaches seconds, so it keeps waiting while the
-        deck is paused. Doesn't wait for Mixxx to confirm.
+        By default, blocks until the deck reaches seconds, so it keeps waiting
+        while the deck is paused. With wait=False, the fade runs in the
+        background instead, so other fades can run alongside it. Doesn't wait
+        for Mixxx to confirm.
 
         Args:
             end: Fader position to fade to, from 0.0 (silent) to 1.0 (full).
             seconds: Position in the track, in track-time seconds, where the
                 fade ends, such as a hotcue's position.
+            wait: True to block until the fade is done, False to return
+                straight away.
+
+        Returns:
+            None when wait is True. Otherwise the threading.Thread running
+            the fade: call its join() to wait for the fade to finish.
 
         Raises:
             RuntimeError: The deck is empty, or its position or fader
@@ -88,6 +97,16 @@ class Volume:
         if start is None:
             raise RuntimeError(f"deck {self._deck}'s fader position isn't known yet")
 
+        if wait:
+            self._fade_volume(begin, start, end, seconds)
+            return None
+        thread = threading.Thread(
+            target=self._fade_volume, args=(begin, start, end, seconds), daemon=True
+        )
+        thread.start()
+        return thread
+
+    def _fade_volume(self, begin, start, end, seconds):
         sent = start
         # Only ever moves forward, so a jump back holds the fader
         progress = 0.0

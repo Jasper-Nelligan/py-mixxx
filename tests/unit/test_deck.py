@@ -1,6 +1,6 @@
 import pytest
 
-from py_mixxx._commands.deck import Deck, loading, volume
+from py_mixxx._commands.deck import Deck, effects, eq, loading, volume
 from py_mixxx._controls import Hundredths, Range
 from py_mixxx._protocol import RANGE_LSB_OFFSET, RANGE_STEPS
 
@@ -619,6 +619,15 @@ def test_fade_until_rejects_bad_arguments(args, message):
     assert connection.sent == []
 
 
+def test_fade_until_can_run_in_the_background(monkeypatch):
+    connection = Recorder()
+    monkeypatch.setattr(volume, "time", PlayingClock(connection, position=0.0))
+    thread = Deck(connection, 2).fade_until(1.0, 2.0, wait=False)
+    thread.join(timeout=5)
+    assert not thread.is_alive()
+    assert sent_volumes(connection)[-1] == 1.0
+
+
 def test_fade_until_on_an_empty_deck():
     connection = Recorder()
     with pytest.raises(RuntimeError, match="no track"):
@@ -740,6 +749,121 @@ def test_set_filter_rejects_positions_past_the_ends(position):
     with pytest.raises(ValueError, match="must be from 0.0 to 1.0"):
         Deck(connection, 2).set_filter(position)
     assert connection.sent == []
+
+
+def sent_ranges(connection, name):
+    # The values sent to one range command, in order
+    number = getattr(Deck._commands, name).number
+    ccs = sent_ccs(connection)
+    return [
+        (high << 7 | low) / RANGE_STEPS * getattr(Deck._commands, name).maximum
+        for (c, high), (_, low) in zip(ccs[::2], ccs[1::2])
+        if c == number
+    ]
+
+
+def eq_clock(monkeypatch, connection, position, speed=1.0, **knobs):
+    clock = PlayingClock(connection, position=position, speed=speed)
+    for name, value in knobs.items():
+        connection.state[getattr(Deck._readings, name), 2] = value
+    monkeypatch.setattr(eq, "time", clock)
+    return clock
+
+
+def test_fade_filter_until_follows_the_position(monkeypatch):
+    connection = Recorder()
+    clock = eq_clock(monkeypatch, connection, position=10.0, speed=2.0, filter=0.5)
+    Deck(connection, 2).fade_filter_until(0.1, 14.0)
+    sent = sent_ranges(connection, "filter")
+    assert 0.4 < sent[0] < 0.5 and sent[-1] == pytest.approx(0.1, abs=1e-3)
+    assert sent == sorted(sent, reverse=True)
+    # 4 s of track at double speed
+    assert clock.now - START == pytest.approx(2.0, abs=0.05)
+
+
+def test_fade_eq_until_moves_only_the_bands_given_together(monkeypatch):
+    connection = Recorder()
+    eq_clock(monkeypatch, connection, position=0.0, eq_low=1.0, eq_high=2.0)
+    Deck(connection, 2).fade_eq_until(4.0, low=0.0, high=4.0)
+    lows = sent_ranges(connection, "eq_low")
+    highs = sent_ranges(connection, "eq_high")
+    assert sent_ranges(connection, "eq_mid") == []
+    assert lows == sorted(lows, reverse=True) and lows[-1] == 0.0
+    assert highs == sorted(highs) and highs[-1] == 4.0
+    assert len(lows) == len(highs)
+
+
+def test_fade_eq_until_holds_when_the_deck_jumps_back(monkeypatch):
+    connection = Recorder()
+    clock = eq_clock(monkeypatch, connection, position=10.0, filter=0.5)
+    jumped = False
+
+    def sleep(seconds):
+        nonlocal jumped
+        PlayingClock.sleep(clock, seconds)
+        if not jumped and clock.now - START >= 1.0:
+            jumped = True
+            clock.state[Deck._readings.position, 2] = 0.10
+
+    clock.sleep = sleep
+    Deck(connection, 2).fade_filter_until(1.0, 12.0)
+    sent = sent_ranges(connection, "filter")
+    assert sent == sorted(sent) and sent[-1] == 1.0
+
+
+def test_fade_eq_until_a_position_already_passed_jumps_to_the_end(monkeypatch):
+    connection = Recorder()
+    eq_clock(monkeypatch, connection, position=20.0, eq_mid=1.0)
+    Deck(connection, 2).fade_eq_until(10.0, mid=3.0)
+    assert sent_ranges(connection, "eq_mid") == [3.0]
+
+
+@pytest.mark.parametrize(
+    "call, message",
+    [
+        (lambda d: d.fade_filter_until(1.1, 20.0), "end must be from 0.0 to 1.0"),
+        (lambda d: d.fade_filter_until(1.0, 101.0), "seconds must be from 0 to"),
+        (lambda d: d.fade_eq_until(20.0, low=4.1), "low must be from 0.0 to 4.0"),
+        (lambda d: d.fade_eq_until(-1.0, low=1.0), "seconds must be from 0 to"),
+    ],
+)
+def test_eq_fades_reject_bad_arguments(monkeypatch, call, message):
+    connection = Recorder()
+    eq_clock(monkeypatch, connection, position=10.0, filter=0.5, eq_low=1.0)
+    with pytest.raises(ValueError, match=message):
+        call(Deck(connection, 2))
+    assert connection.sent == []
+
+
+def test_fade_eq_until_needs_a_band():
+    with pytest.raises(TypeError, match="at least one"):
+        Deck(Recorder(), 2).fade_eq_until(10.0)
+
+
+def test_eq_fades_with_an_unknown_knob_position(monkeypatch):
+    connection = Recorder()
+    eq_clock(monkeypatch, connection, position=10.0)
+    with pytest.raises(RuntimeError, match="filter knob position isn't known"):
+        Deck(connection, 2).fade_filter_until(1.0, 20.0)
+    with pytest.raises(RuntimeError, match="low EQ knob position isn't known"):
+        Deck(connection, 2).fade_eq_until(20.0, low=1.0)
+    assert connection.sent == []
+
+
+def test_eq_fades_on_an_empty_deck():
+    connection = Recorder()
+    with pytest.raises(RuntimeError, match="no track"):
+        Deck(connection, 2).fade_filter_until(1.0, 10.0)
+    assert connection.sent == []
+
+
+def test_fade_filter_until_can_run_in_the_background(monkeypatch):
+    connection = Recorder()
+    eq_clock(monkeypatch, connection, position=0.0, filter=0.5)
+    thread = Deck(connection, 2).fade_filter_until(0.0, 2.0, wait=False)
+    thread.join(timeout=5)
+    assert not thread.is_alive()
+    assert sent_ranges(connection, "filter")[-1] == 0.0
 
 
 def sent_switch(connection):
@@ -888,6 +1012,63 @@ def test_effect_readings(prop, value):
     assert getattr(Deck(connection, 1), prop) is None
     connection.state[getattr(Deck._readings, prop), 1] = value
     assert getattr(Deck(connection, 1), prop) == value
+
+
+def effect_clock(monkeypatch, connection, position, **knobs):
+    clock = PlayingClock(connection, position=position)
+    for name, value in knobs.items():
+        connection.state[getattr(Deck._readings, name), 2] = value
+    monkeypatch.setattr(effects, "time", clock)
+    return clock
+
+
+def test_fade_effect_until_moves_only_the_knobs_given(monkeypatch):
+    connection = Recorder()
+    clock = effect_clock(monkeypatch, connection, position=0.0, effect_knob=0.0)
+    Deck(connection, 2).fade_effect_until(4.0, knob=1.0)
+    sent = sent_ranges(connection, "effect_knob")
+    assert sent_ranges(connection, "effect_mix") == []
+    assert sent == sorted(sent) and sent[-1] == 1.0
+    assert clock.now - START == pytest.approx(4.0, abs=0.05)
+
+
+def test_fade_effect_until_moves_both_knobs_together(monkeypatch):
+    connection = Recorder()
+    effect_clock(monkeypatch, connection, position=0.0, effect_knob=1.0, effect_mix=0.0)
+    Deck(connection, 2).fade_effect_until(2.0, knob=0.0, mix=1.0)
+    knobs = sent_ranges(connection, "effect_knob")
+    mixes = sent_ranges(connection, "effect_mix")
+    assert knobs == sorted(knobs, reverse=True) and knobs[-1] == 0.0
+    assert mixes == sorted(mixes) and mixes[-1] == 1.0
+    assert len(knobs) == len(mixes)
+
+
+@pytest.mark.parametrize(
+    "args, kwargs, error, message",
+    [
+        ((20.0,), {}, TypeError, "knob, mix or both"),
+        ((20.0,), {"mix": 1.1}, ValueError, "mix must be from 0.0 to 1.0"),
+        ((101.0,), {"knob": 1.0}, ValueError, "seconds must be from 0 to"),
+        ((20.0,), {"knob": 1.0}, RuntimeError, "effect knob position isn't known"),
+    ],
+)
+def test_fade_effect_until_rejects_bad_arguments(
+    monkeypatch, args, kwargs, error, message
+):
+    connection = Recorder()
+    effect_clock(monkeypatch, connection, position=10.0, effect_mix=0.5)
+    with pytest.raises(error, match=message):
+        Deck(connection, 2).fade_effect_until(*args, **kwargs)
+    assert connection.sent == []
+
+
+def test_fade_effect_until_can_run_in_the_background(monkeypatch):
+    connection = Recorder()
+    effect_clock(monkeypatch, connection, position=0.0, effect_mix=0.0)
+    thread = Deck(connection, 2).fade_effect_until(2.0, mix=1.0, wait=False)
+    thread.join(timeout=5)
+    assert not thread.is_alive()
+    assert sent_ranges(connection, "effect_mix")[-1] == 1.0
 
 
 # -- key --------------------------------------------------------------------------
@@ -1108,6 +1289,7 @@ def test_go_to_hotcue_needs_a_track():
         "play_from_hotcue",
         "hotcue_position",
         "jump_to_loop",
+        "activate_loop",
         "loop_position",
     ],
 )
@@ -1182,6 +1364,46 @@ def test_jump_to_loop_while_paused(status, commands):
 def test_jump_to_loop_needs_a_loop(slot_type):
     connection = slot_recorder(9, slot_type)
     assert Deck(connection, 1).jump_to_loop(1) is False
+    assert connection.sent == []
+
+
+@pytest.mark.parametrize("playing", [True, False])
+@pytest.mark.parametrize(
+    "status, commands", [(1, ["hotcue_16_cueloop"]), (2, [])]
+)
+def test_activate_loop(playing, status, commands):
+    connection = slot_recorder(16, 4, status=status, playing=playing, at=0.0)
+    assert Deck(connection, 1).activate_loop(8) is True
+    assert fired(connection) == commands
+
+
+@pytest.mark.parametrize("slot_type", [0, 1, 5, None])
+def test_activate_loop_needs_a_loop(slot_type):
+    connection = slot_recorder(9, slot_type)
+    assert Deck(connection, 1).activate_loop(1) is False
+    assert connection.sent == []
+
+
+@pytest.mark.parametrize(
+    "loaded, looping, expected, commands",
+    [
+        (True, False, True, ["reloop_toggle"]),
+        (True, True, True, []),
+        (True, None, False, []),
+        (False, False, False, []),
+    ],
+)
+def test_activate_current_loop(loaded, looping, expected, commands):
+    connection = Recorder()
+    connection.state[Deck._readings.is_loaded, 1] = loaded
+    connection.state[Deck._readings.is_looping, 1] = looping
+    assert Deck(connection, 1).activate_loop() is expected
+    assert fired(connection) == commands
+
+
+def test_activate_loop_needs_a_track():
+    connection = slot_recorder(9, 4, loaded=False)
+    assert Deck(connection, 1).activate_loop(1) is False
     assert connection.sent == []
 
 

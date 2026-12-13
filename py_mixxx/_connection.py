@@ -68,6 +68,7 @@ class Connection:
         self._msb = {}  # (channel, high-bits CC) -> value
         self._resent = False  # whether Mixxx has sent all of its state
         self._loading = False  # whether Mixxx has said that it is still loading
+        self._send_lock = threading.Lock()
         self._out = mido.open_output(_find_port(mido.get_output_names(), PORT_NAME))
         try:
             self._in = MidiInput(
@@ -115,7 +116,9 @@ class Connection:
         self._out.close()
 
     def send(self, kind, **fields):
-        self._out.send(mido.Message(kind, **fields))
+        # Background fades send from their own threads
+        with self._send_lock:
+            self._out.send(mido.Message(kind, **fields))
 
     def wait(self, predicate, timeout, what):
         deadline = None if timeout is None else time.monotonic() + timeout

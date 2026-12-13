@@ -65,7 +65,9 @@ class Loops(_Slots):
     """Deck methods for loops: beat loops, loop rolls and saved loops.
 
     A beat loop is set at the deck's current position with start_loop. A loop
-    roll is held with start_roll and let go with end_roll.
+    roll is held with start_roll and let go with end_roll. A saved loop is
+    jumped to with jump_to_loop, or turned on where it is with activate_loop.
+    activate_loop with no number turns on the deck's current loop instead.
 
     Saved loops are in Mixxx's hotcue slots 9-16 and must be set in Mixxx
     beforehand. py-mixxx never sets, edits or deletes them, and can't change
@@ -196,6 +198,54 @@ class Loops(_Slots):
                 self._fire(slot, "cueloop")
         if target is not None:
             self._wait_for_jump(target)
+        return True
+
+    def activate_loop(self, number=None):
+        """Turn a loop on without moving the play position.
+
+        With a number, turns on that saved loop, which takes the place of any
+        loop that is on. Without one, turns on the deck's current loop: the
+        last loop set on the deck, which Mixxx remembers with the track and
+        restores when it is loaded, but doesn't turn on. start_loop and
+        start_roll replace the current loop. If the track has no current
+        loop, Mixxx ignores the command.
+
+        If the loop is ahead, the deck plays on as usual and starts looping
+        when it reaches the loop. If the deck is already inside the loop, it
+        loops from there. If the deck is already past the loop's end, Mixxx
+        jumps back to the loop's start. Doesn't change whether the deck is
+        playing, and doesn't wait for Mixxx to confirm.
+
+        Args:
+            number: The saved loop, from 1 to 8, or None for the current loop.
+
+        Returns:
+            True if the command was sent or the loop was on already. False if
+            the deck is empty, or whether it is loaded is unknown. With a
+            number, also False if the slot doesn't hold a saved loop or its
+            type is unknown. Without one, also False if whether a loop is on
+            is unknown.
+
+        Raises:
+            ValueError: number isn't None or an int from 1 to 8.
+        """
+        if number is None:
+            return self._activate_current_loop()
+        slot = _slot(number)
+        if not self._slot_has(slot, TYPE_LOOP):
+            return False
+        # cueloop toggles, so it would turn off a loop that is already on.
+        if self._slot_reading(slot, "status") != STATUS_ACTIVE:
+            self._fire(slot, "cueloop")
+        return True
+
+    def _activate_current_loop(self):
+        looping = self.is_looping
+        if not self.is_loaded or looping is None:
+            return False
+        # reloop_toggle would turn off a loop that is already on.
+        if not looping:
+            self._commands.reloop_toggle.fire()
         return True
 
     def exit_loop(self):
