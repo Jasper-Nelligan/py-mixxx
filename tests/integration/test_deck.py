@@ -340,7 +340,7 @@ def test_effect_knobs(mx, deck, name):
 
 def test_beats(deck):
     deck.play()
-    deck.wait_beat(timeout=5)
+    deck.wait_beats(timeout=5)
     # The test tracks are 120 BPM, so the flash lasts about 0.1 s.
     assert deck._is_on_beat is True or deck.beat_distance < 0.2
 

@@ -1675,13 +1675,37 @@ class ScriptedBeats:
         [True, True, False, True],  # a beat already under way
     ],
 )
-def test_wait_beat_returns_at_the_next_beat(values):
+def test_wait_beats_returns_at_the_next_beat(values):
     connection = ScriptedBeats(values)
-    Deck(connection, 1).wait_beat(timeout=1)
+    Deck(connection, 1).wait_beats(timeout=1)
     assert connection.values == []
 
 
 @pytest.mark.parametrize("values", [[True, True], [False, False]])
-def test_wait_beat_times_out_without_a_new_beat(values):
+def test_wait_beats_times_out_without_a_new_beat(values):
     with pytest.raises(TimeoutError, match="deck 1 to reach a beat"):
-        Deck(ScriptedBeats(values), 1).wait_beat(timeout=1)
+        Deck(ScriptedBeats(values), 1).wait_beats(timeout=1)
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        [False, True, False, True, True, False, True],
+        [True, False, True, False, True, False, True],  # a beat already under way
+    ],
+)
+def test_wait_beats_returns_at_the_nth_beat(values):
+    connection = ScriptedBeats(values)
+    Deck(connection, 1).wait_beats(3, timeout=1)
+    assert connection.values == []
+
+
+def test_wait_beats_times_out_before_enough_beats():
+    with pytest.raises(TimeoutError, match="deck 1 to reach 3 beats"):
+        Deck(ScriptedBeats([False, True, False, True]), 1).wait_beats(3, timeout=1)
+
+
+@pytest.mark.parametrize("beats", [0, -1, 1.5, True])
+def test_wait_beats_rejects_bad_counts(beats):
+    with pytest.raises(ValueError, match="beats must be a whole number"):
+        Deck(ScriptedBeats([]), 1).wait_beats(beats)

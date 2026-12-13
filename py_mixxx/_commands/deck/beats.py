@@ -20,7 +20,7 @@ class Beats:
         next one. It can turn off early if the playback direction changes, and
         short loops shorten it. Needs a track with a beatgrid. Arrives over
         MIDI, so it lags the audio a little. Private because a single reading
-        is too brief to use on its own; wait_beat is built on it.
+        is too brief to use on its own; wait_beats is built on it.
 
         Returns:
             True or False. None if unknown.
@@ -62,27 +62,37 @@ class Beats:
             return None
         return (mine - theirs + 0.5) % 1.0 - 0.5
 
-    def wait_beat(self, timeout=None):
-        """Block until the deck reaches its next beat.
+    def wait_beats(self, beats=1, timeout=None):
+        """Block until the deck has played this many more beats.
 
-        A beat already under way when this is called doesn't count. Timing
-        over MIDI has some delay and jitter, so this returns a little after
-        the beat is heard.
+        Counts beats as the deck reaches them, so it returns on a beat: with
+        beats=1 it returns at the next beat, with beats=4 at the fourth. A
+        beat already under way when this is called doesn't count. Timing over
+        MIDI has some delay and jitter, so this returns a little after the
+        beat is heard.
 
         Args:
+            beats: How many beats to wait for, a whole number of at least 1.
             timeout: Seconds to wait. With None, waits for as long as it takes,
                 including while the deck is paused, empty or has no beatgrid.
 
         Raises:
+            ValueError: beats isn't a whole number of at least 1.
             TimeoutError: The timeout runs out.
         """
+        if isinstance(beats, bool) or not isinstance(beats, int) or beats < 1:
+            raise ValueError(f"beats must be a whole number of at least 1, got {beats!r}")
         seen_off = False
+        reached = 0
 
-        def reached():
-            nonlocal seen_off
-            if self._is_on_beat:
-                return seen_off
-            seen_off = True
-            return False
+        def done():
+            nonlocal seen_off, reached
+            if not self._is_on_beat:
+                seen_off = True
+            elif seen_off:
+                seen_off = False
+                reached += 1
+            return reached >= beats
 
-        self._connection.wait(reached, timeout, f"deck {self._deck} to reach a beat")
+        what = "a beat" if beats == 1 else f"{beats} beats"
+        self._connection.wait(done, timeout, f"deck {self._deck} to reach {what}")
