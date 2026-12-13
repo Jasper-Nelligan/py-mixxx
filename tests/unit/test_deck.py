@@ -411,12 +411,42 @@ def test_widen_tempo_range_keeps_a_range_that_reaches(bpm, current):
 
 
 @pytest.mark.parametrize(
-    "bpm, message", [(0, "bpm must be above 0"), (601, "past the most")]
+    "bpm, current, units",
+    [
+        (126, 0.08, 10),  # needs 0.05, but the minimum is larger
+        (126, None, 10),
+        (144, 0.08, 20),  # needs more than the minimum
+    ],
 )
-def test_widen_tempo_range_rejects_bpms_out_of_reach(bpm, message):
+def test_widen_tempo_range_with_a_minimum(bpm, current, units):
+    connection = Recorder()
+    deck = deck_with_bpm(connection)
+    connection.state[Deck._readings.tempo_range, 2] = current
+    assert deck.widen_tempo_range(bpm, minimum=0.1) == units / 100
+    assert sent_ccs(connection) == hundredths_ccs(Deck._commands.tempo_range, units)
+
+
+def test_widen_tempo_range_keeps_a_range_past_the_minimum():
+    connection = Recorder()
+    deck = deck_with_bpm(connection)
+    connection.state[Deck._readings.tempo_range, 2] = 0.1
+    assert deck.widen_tempo_range(126, minimum=0.1) == 0.1
+    assert connection.sent == []
+
+
+@pytest.mark.parametrize(
+    "bpm, minimum, message",
+    [
+        (0, 0.01, "bpm must be above 0"),
+        (601, 0.01, "past the most"),
+        (120, 0.009, "minimum must be from 0.01 to 4.0"),
+        (120, 4.01, "minimum must be from 0.01 to 4.0"),
+    ],
+)
+def test_widen_tempo_range_rejects_bad_arguments(bpm, minimum, message):
     connection = Recorder()
     with pytest.raises(ValueError, match=message):
-        deck_with_bpm(connection).widen_tempo_range(bpm)
+        deck_with_bpm(connection).widen_tempo_range(bpm, minimum=minimum)
     assert connection.sent == []
 
 

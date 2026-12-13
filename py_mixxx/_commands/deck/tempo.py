@@ -81,28 +81,37 @@ class Tempo:
             )
         self._commands.tempo_range.set(fraction)
 
-    def widen_tempo_range(self, bpm):
+    def widen_tempo_range(self, bpm, *, minimum=_MIN_TEMPO_RANGE):
         """Widen the Tempo slider's range, if needed, so it can reach a BPM.
 
         Finds the smallest range, in hundredths, that lets the slider play the
-        track at bpm, and sets it only if the current range is smaller. A
-        range that already reaches bpm is left alone. As with
-        set_tempo_range, the slider doesn't move, so the speed changes unless
-        the slider is at 0. Use it before set_bpm to keep bpm inside the
-        slider's range. Doesn't wait for Mixxx to confirm.
+        track at bpm, and is at least minimum. Sets it only if the current
+        range is smaller, so a range that already reaches bpm and minimum is
+        left alone. As with set_tempo_range, the slider doesn't move, so the
+        speed changes unless the slider is at 0. Use it before set_bpm to keep
+        bpm inside the slider's range. Doesn't wait for Mixxx to confirm.
 
         Args:
             bpm: The BPM the slider should be able to reach, above 0.
+            minimum: The smallest range to leave the deck with, from 0.01 to
+                4.0. 0.1 keeps at least 10% of room either way even when bpm
+                is close to file_bpm. Defaults to 0.01, Mixxx's smallest.
 
         Returns:
-            The range needed to reach bpm, from 0.01 to 4.0. The deck's range
-            is now at least this.
+            The range the deck needs, from 0.01 to 4.0: the larger of minimum
+            and the range that reaches bpm. The deck's range is now at least
+            this.
 
         Raises:
             RuntimeError: The deck is empty, or its track has no BPM.
             ValueError: bpm is 0 or below, or is more than 5 times file_bpm,
-                which no range can reach.
+                which no range can reach; or minimum is outside 0.01 to 4.0.
         """
+        if not _MIN_TEMPO_RANGE <= minimum <= _MAX_TEMPO_RANGE:
+            raise ValueError(
+                f"minimum must be from {_MIN_TEMPO_RANGE} to {_MAX_TEMPO_RANGE}, "
+                f"got {minimum!r}"
+            )
         file_bpm = self.file_bpm
         if file_bpm is None:
             raise RuntimeError(f"deck {self._deck} has no track with a BPM")
@@ -116,6 +125,7 @@ class Tempo:
                 f"{bpm!r} BPM needs a tempo range of {needed}, past the most "
                 f"Mixxx allows ({_MAX_TEMPO_RANGE})"
             )
+        needed = max(needed, minimum)
         current = self.tempo_range
         if current is None or current < needed:
             self._commands.tempo_range.set(needed)
