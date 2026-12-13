@@ -1,3 +1,5 @@
+import math
+
 from ..._controls import Hundredths, Range, Reading
 
 # Mixxx's limits for rateRange
@@ -78,6 +80,46 @@ class Tempo:
                 f"got {fraction!r}"
             )
         self._commands.tempo_range.set(fraction)
+
+    def widen_tempo_range(self, bpm):
+        """Widen the Tempo slider's range, if needed, so it can reach a BPM.
+
+        Finds the smallest range, in hundredths, that lets the slider play the
+        track at bpm, and sets it only if the current range is smaller. A
+        range that already reaches bpm is left alone. As with
+        set_tempo_range, the slider doesn't move, so the speed changes unless
+        the slider is at 0. Use it before set_bpm to keep bpm inside the
+        slider's range. Doesn't wait for Mixxx to confirm.
+
+        Args:
+            bpm: The BPM the slider should be able to reach, above 0.
+
+        Returns:
+            The range needed to reach bpm, from 0.01 to 4.0. The deck's range
+            is now at least this.
+
+        Raises:
+            RuntimeError: The deck is empty, or its track has no BPM.
+            ValueError: bpm is 0 or below, or is more than 5 times file_bpm,
+                which no range can reach.
+        """
+        file_bpm = self.file_bpm
+        if file_bpm is None:
+            raise RuntimeError(f"deck {self._deck} has no track with a BPM")
+        if bpm <= 0:
+            raise ValueError(f"bpm must be above 0, got {bpm!r}")
+        # Rounded before ceil, so 132 / 120 needs 0.10 rather than 0.11
+        hundredths = math.ceil(round(abs(bpm / file_bpm - 1) * 100, 6))
+        needed = max(hundredths, 1) / 100
+        if needed > _MAX_TEMPO_RANGE:
+            raise ValueError(
+                f"{bpm!r} BPM needs a tempo range of {needed}, past the most "
+                f"Mixxx allows ({_MAX_TEMPO_RANGE})"
+            )
+        current = self.tempo_range
+        if current is None or current < needed:
+            self._commands.tempo_range.set(needed)
+        return needed
 
     @property
     def tempo_range(self):

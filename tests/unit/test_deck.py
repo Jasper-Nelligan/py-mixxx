@@ -381,6 +381,52 @@ def test_set_bpm_needs_a_track_with_a_bpm(loaded, file_bpm):
     assert connection.sent == []
 
 
+@pytest.mark.parametrize(
+    "bpm, current, units",
+    [
+        (132, None, 10),  # 10% exactly, despite float error
+        (132, 0.08, 10),
+        (108, 0.08, 10),  # slower needs the same
+        (121.2, None, 1),  # 1% exactly
+        (121.3, 0.01, 2),
+        (120, None, 1),  # Mixxx's smallest range
+        (600, 0.08, 400),
+    ],
+)
+def test_widen_tempo_range(bpm, current, units):
+    connection = Recorder()
+    deck = deck_with_bpm(connection)
+    connection.state[Deck._readings.tempo_range, 2] = current
+    assert deck.widen_tempo_range(bpm) == units / 100
+    assert sent_ccs(connection) == hundredths_ccs(Deck._commands.tempo_range, units)
+
+
+@pytest.mark.parametrize("bpm, current", [(132, 0.1), (126, 0.08), (120, 0.01)])
+def test_widen_tempo_range_keeps_a_range_that_reaches(bpm, current):
+    connection = Recorder()
+    deck = deck_with_bpm(connection)
+    connection.state[Deck._readings.tempo_range, 2] = current
+    deck.widen_tempo_range(bpm)
+    assert connection.sent == []
+
+
+@pytest.mark.parametrize(
+    "bpm, message", [(0, "bpm must be above 0"), (601, "past the most")]
+)
+def test_widen_tempo_range_rejects_bpms_out_of_reach(bpm, message):
+    connection = Recorder()
+    with pytest.raises(ValueError, match=message):
+        deck_with_bpm(connection).widen_tempo_range(bpm)
+    assert connection.sent == []
+
+
+def test_widen_tempo_range_needs_a_track_with_a_bpm():
+    connection = Recorder()
+    with pytest.raises(RuntimeError, match="no track with a BPM"):
+        Deck(connection, 2).widen_tempo_range(120)
+    assert connection.sent == []
+
+
 @pytest.mark.parametrize("prop", ["bpm", "file_bpm"])
 @pytest.mark.parametrize(
     "loaded, bpm, expected",
