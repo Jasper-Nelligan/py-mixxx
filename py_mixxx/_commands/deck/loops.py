@@ -83,6 +83,10 @@ class Loops(_Slots):
         stop it. Needs a track with a beatgrid, or Mixxx ignores it. Loops
         shorter than one beat snap to the nearest fraction of a beat.
 
+        There may be a delay before the loop is created, so it may not start
+        where you expect. If this happens, save the loop in Mixxx beforehand
+        and turn it on with activate_loop instead.
+
         Leaves quantize on for the deck, which also snaps cues to beats; turn
         it off with quantize(False). Doesn't wait for Mixxx to confirm.
 
