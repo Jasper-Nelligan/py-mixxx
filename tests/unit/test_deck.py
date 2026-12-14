@@ -1348,13 +1348,15 @@ def test_go_to_hotcue_waits_until_mixxx_reports_the_jump(method, command):
 @pytest.mark.parametrize("slot_type", [0, 4, 5, None])
 def test_go_to_hotcue_needs_a_hotcue(method, slot_type):
     connection = slot_recorder(3, slot_type)
-    assert getattr(Deck(connection, 1), method)(3) is False
+    with pytest.warns(UserWarning, match="deck 1 has no hotcue 3"):
+        assert getattr(Deck(connection, 1), method)(3) is False
     assert connection.sent == []
 
 
 def test_go_to_hotcue_needs_a_track():
     connection = slot_recorder(3, 1, loaded=False)
-    assert Deck(connection, 1).jump_to_hotcue(3) is False
+    with pytest.warns(UserWarning, match="no hotcue 3"):
+        assert Deck(connection, 1).jump_to_hotcue(3) is False
     assert connection.sent == []
 
 

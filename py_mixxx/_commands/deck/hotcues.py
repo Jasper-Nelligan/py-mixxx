@@ -1,3 +1,6 @@
+import warnings
+
+from ..._console import yellowText
 from ..._controls import Reading, Trigger
 
 # By py-mixxx convention, Mixxx's hotcue slots 1-8 hold hotcues and 9-16 hold
@@ -97,7 +100,8 @@ class Hotcues(_Slots):
 
         Returns:
             True if the jump was made. False if the slot doesn't hold a
-            hotcue, the deck is empty, or the slot's type is unknown.
+            hotcue, the deck is empty, or the slot's type is unknown. A
+            warning is printed too.
 
         Raises:
             ValueError: number isn't an int from 1 to 8.
@@ -118,7 +122,8 @@ class Hotcues(_Slots):
 
         Returns:
             True if the jump was made. False if the slot doesn't hold a
-            hotcue, the deck is empty, or the slot's type is unknown.
+            hotcue, the deck is empty, or the slot's type is unknown. A
+            warning is printed too.
 
         Raises:
             ValueError: number isn't an int from 1 to 8.
@@ -152,6 +157,10 @@ class Hotcues(_Slots):
     def _go_to_hotcue(self, number, action):
         check_number(number, "hotcue")
         if not self._slot_has(number, TYPE_HOTCUE):
+            warnings.warn(
+                yellowText(f"{self._describe()} has no hotcue {number}"),
+                stacklevel=3,  # the line that calls the public method
+            )
             return False
         target = self._slot_reading(number, "position")
         self._fire(number, action)
