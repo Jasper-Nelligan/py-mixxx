@@ -43,7 +43,8 @@ class Position:
             raise RuntimeError(f"deck {self._deck} has no track to seek in")
         if not 0 <= seconds <= length:
             raise ValueError(
-                f"seconds must be from 0 to {length}, the track's length, "
+                f"seconds must be from 0 to {length}, the length of "
+                f"{self._describe()}, "
                 f"got {seconds!r}"
             )
         self._commands.position.set(min(seconds / length, 1.0))
@@ -56,7 +57,7 @@ class Position:
         self._connection.wait(
             lambda: (p := self.position) is not None and abs(p - target) <= tolerance,
             _JUMP_TIMEOUT,
-            f"deck {self._deck} to jump to {target} s",
+            f"{self._describe()} to jump to {target} s",
         )
 
     @property
@@ -123,7 +124,7 @@ class Position:
         self._connection.wait(
             lambda: (p := self.position) is not None and p >= seconds,
             timeout,
-            f"deck {self._deck} to reach {seconds} s",
+            f"{self._describe()} to reach {seconds} s",
         )
 
     def wait_until_time_left(self, seconds, timeout=None):
@@ -140,5 +141,5 @@ class Position:
         self._connection.wait(
             lambda: (r := self.time_left) is not None and r <= seconds,
             timeout,
-            f"deck {self._deck} to have {seconds} s left",
+            f"{self._describe()} to have {seconds} s left",
         )

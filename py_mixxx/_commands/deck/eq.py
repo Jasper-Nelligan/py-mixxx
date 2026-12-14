@@ -279,7 +279,8 @@ class Eq:
             raise RuntimeError(f"deck {self._deck} has no track to fade along")
         if not 0 <= seconds <= self.length:
             raise ValueError(
-                f"seconds must be from 0 to {self.length}, the track's length, "
+                f"seconds must be from 0 to {self.length}, the length of "
+                f"{self._describe()}, "
                 f"got {seconds!r}"
             )
         for name, start, _, _ in knobs:

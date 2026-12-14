@@ -1,7 +1,9 @@
 import sys
 import time
+from pathlib import PureWindowsPath
 
 from ..._controls import Reading, Trigger
+from ..._errors import LoadError
 
 # Two ejects within 0.5 s bring back an earlier track, and two loads within 0.5 s
 # can clone another deck.
@@ -29,6 +31,7 @@ class Loading:
         super().__init__(connection, deck)
         # A previous script may have only just used the deck.
         self._last_eject = self._last_load = time.monotonic()
+        self._loaded_track = None  # the last track that load put on the deck
 
     def load(self, file_name):
         """Load a track from your Mixxx library onto the deck, replacing its track.
@@ -59,7 +62,11 @@ class Loading:
                 doesn't confirm that the library is sorted by title.
         """
         print("py-mixxx: Loading tracks...", file=sys.stderr, flush=True)
-        self._track_loader.load_file_name(self, file_name)
+        try:
+            track = self._track_loader.load_file_name(self, file_name)
+        except LoadError as error:
+            raise LoadError(f"Deck {self._deck}: {error}") from error.__cause__
+        self._loaded_track = track
         return self.duration
 
     def _load_selected(self, timeout=10.0):
@@ -82,6 +89,15 @@ class Loading:
         finally:
             self._last_load = time.monotonic()
         return self.duration
+
+    def _describe(self):
+        """Name the deck for an error message, with its track's file if known."""
+        name = f"deck {self._deck}"
+        track = self._loaded_track
+        # A track loaded by hand in Mixxx can only be told apart by its length.
+        if track and self.is_loaded and self.duration == track.reported_duration:
+            name += f" ({PureWindowsPath(track.location).name})"
+        return name
 
     def _empty(self):
         wait = self._connection.wait

@@ -95,4 +95,4 @@ class Beats:
             return reached >= beats
 
         what = "a beat" if beats == 1 else f"{beats} beats"
-        self._connection.wait(done, timeout, f"deck {self._deck} to reach {what}")
+        self._connection.wait(done, timeout, f"{self._describe()} to reach {what}")

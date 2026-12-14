@@ -31,7 +31,7 @@ class DeckTrackLoader:
 
         The name may leave out the file type. A whole file name that matches wins
         over one that only matches without its file type, so "song.mp3" picks
-        song.mp3 over song.mp3.flac.
+        song.mp3 over song.mp3.flac. Returns the track that was loaded.
         """
         name = str(file_name)
         if not name or PureWindowsPath(name).name != name:
@@ -70,6 +70,7 @@ class DeckTrackLoader:
                 f"{name!r}. {advice}:\n{locations}"
             )
         self.load(deck, matches[0].index)
+        return matches[0]
 
     def load(self, deck, index):
         if not self._tracks:

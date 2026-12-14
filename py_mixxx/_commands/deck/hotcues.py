@@ -146,7 +146,7 @@ class Hotcues(_Slots):
         check_number(number, "hotcue")
         position = self._slot_position(number, TYPE_HOTCUE)
         if position is None:
-            raise RuntimeError(f"loaded track has no hotcue {number}")
+            raise RuntimeError(f"{self._describe()} has no hotcue {number}")
         return position
 
     def _go_to_hotcue(self, number, action):

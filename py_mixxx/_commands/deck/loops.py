@@ -286,5 +286,5 @@ class Loops(_Slots):
         """
         position = self._slot_position(_slot(number), TYPE_LOOP)
         if position is None:
-            raise RuntimeError(f"loaded track has no saved loop {number}")
+            raise RuntimeError(f"{self._describe()} has no saved loop {number}")
         return position

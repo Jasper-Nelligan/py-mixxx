@@ -114,7 +114,7 @@ class Tempo:
             )
         file_bpm = self.file_bpm
         if file_bpm is None:
-            raise RuntimeError(f"deck {self._deck} has no track with a BPM")
+            raise RuntimeError(f"{self._describe()} has no track with a BPM")
         if bpm <= 0:
             raise ValueError(f"bpm must be above 0, got {bpm!r}")
         # Rounded before ceil, so 132 / 120 needs 0.10 rather than 0.11
@@ -122,8 +122,8 @@ class Tempo:
         needed = max(hundredths, 1) / 100
         if needed > _MAX_TEMPO_RANGE:
             raise ValueError(
-                f"{bpm!r} BPM needs a tempo range of {needed}, past the most "
-                f"Mixxx allows ({_MAX_TEMPO_RANGE})"
+                f"{bpm!r} BPM on {self._describe()} needs a tempo range of "
+                f"{needed}, past the most Mixxx allows ({_MAX_TEMPO_RANGE})"
             )
         needed = max(needed, minimum)
         current = self.tempo_range
@@ -158,7 +158,7 @@ class Tempo:
             ValueError: bpm is 0 or below, or too large to send.
         """
         if self.file_bpm is None:
-            raise RuntimeError(f"deck {self._deck} has no track with a BPM")
+            raise RuntimeError(f"{self._describe()} has no track with a BPM")
         if bpm <= 0:
             raise ValueError(f"bpm must be above 0, got {bpm!r}")
         self._commands.bpm.set(bpm)
