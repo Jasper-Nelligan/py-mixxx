@@ -177,6 +177,9 @@ class Recorder:
     def send(self, kind, **fields):
         self.sent.append((kind, fields))
 
+    def sync(self):
+        pass
+
     def wait(self, predicate, timeout, what):
         if not predicate():
             raise TimeoutError(f"timed out waiting for {what}")
@@ -1711,3 +1714,50 @@ def test_wait_beats_times_out_before_enough_beats():
 def test_wait_beats_rejects_bad_counts(beats):
     with pytest.raises(ValueError, match="beats must be a whole number"):
         Deck(ScriptedBeats([]), 1).wait_beats(beats)
+
+
+def loop_recorder(start, end, looping=True, file_bpm=120.0):
+    connection = Recorder()
+    readings = Deck._readings
+    connection.state.update(
+        {
+            (readings.is_loaded, 1): True,
+            (readings.is_looping, 1): looping,
+            (readings.loop_start, 1): start,
+            (readings.loop_end, 1): end,
+            (readings.file_bpm, 1): file_bpm,
+        }
+    )
+    return connection
+
+
+@pytest.mark.parametrize(
+    "end, number, beats", [(12.0, 1, 4), (12.0, 3, 12), (10.49, 2, 2)]
+)
+def test_wait_for_loop_times(end, number, beats, monkeypatch):
+    waited = []
+    monkeypatch.setattr(
+        Deck, "wait_beats", lambda self, beats, timeout: waited.append(beats)
+    )
+    Deck(loop_recorder(10.0, end), 1).wait_for_loop_times(number)
+    assert waited == [beats]
+
+
+@pytest.mark.parametrize(
+    "connection, message",
+    [
+        (loop_recorder(10.0, 12.0, looping=False), "no loop on"),
+        (loop_recorder(None, 12.0), "unknown loop length"),
+        (loop_recorder(10.0, 12.0, file_bpm=None), "unknown loop length"),
+        (loop_recorder(10.0, 10.25), "shorter than one beat"),
+    ],
+)
+def test_wait_for_loop_times_needs_a_loop(connection, message):
+    with pytest.raises(RuntimeError, match=message):
+        Deck(connection, 1).wait_for_loop_times(1)
+
+
+@pytest.mark.parametrize("number", [0, -1, 1.5, True, None])
+def test_wait_for_loop_times_numbers(number):
+    with pytest.raises(ValueError, match="number must be"):
+        Deck(Recorder(), 1).wait_for_loop_times(number)

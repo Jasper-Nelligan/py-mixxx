@@ -105,6 +105,14 @@ class Connection:
             "restart it.",
         )
 
+    def sync(self):
+        """Wait until the state includes every command sent before this call."""
+        with self.changed:
+            self._resent = False
+        # Mixxx handles messages in order, and sends all of its state first.
+        self.send("note_on", channel=COMMAND_CHANNEL, note=RESEND_NOTE, velocity=127)
+        self.wait(lambda: self._resent, _ANSWER_TIMEOUT, "Mixxx to answer")
+
     def _wait_to_connect(self, predicate, timeout, message):
         try:
             self.wait(predicate, timeout, "Mixxx")

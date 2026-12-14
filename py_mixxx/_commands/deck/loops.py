@@ -39,6 +39,10 @@ for _i, _size in enumerate(BEAT_LOOP_SIZES):
 
 READINGS = dict(
     is_looping=Reading("loop_enabled", "switch", note=0x25),
+    loop_start=Reading(
+        "loop_start_position", "track_time", cc=0x01, mid=0x02, lsb=0x03
+    ),
+    loop_end=Reading("loop_end_position", "track_time", cc=0x04, mid=0x05, lsb=0x06),
     **slot_readings(_LOOP_SLOTS),
 )
 
@@ -265,6 +269,54 @@ class Loops(_Slots):
             return False
         self._commands.reloop_toggle.fire()
         return True
+
+    def wait_for_loop_times(self, number, timeout=None):
+        """Block until the deck has played the loop's length this many times.
+
+        Reads the length of the loop that is on from Mixxx, rounded to whole
+        beats, then waits for number times that many beats, as wait_beats
+        does. It works for any loop, saved loops and loop rolls included.
+
+        Counting starts when this is called, not at the loop's start: called
+        halfway through the loop, it returns halfway through a later pass, and
+        called before the deck reaches the loop, it counts the beats on the way
+        there. It returns a little after the last beat, so if called at the
+        loop's start, calling exit_loop next lets the loop play once more.
+
+        The length is read once, so changing the loop while waiting doesn't
+        change how long this waits.
+
+        Args:
+            number: How many loop lengths to wait for, a whole number of at
+                least 1.
+            timeout: Seconds to wait for the beats. With None, waits for as long
+                as it takes, including while the deck is paused.
+
+        Raises:
+            ValueError: number isn't a whole number of at least 1.
+            RuntimeError: No loop is on, its length or the track's BPM is
+                unknown, or the loop is shorter than one beat.
+            TimeoutError: The timeout runs out, or Mixxx doesn't answer.
+        """
+        if isinstance(number, bool) or not isinstance(number, int) or number < 1:
+            raise ValueError(
+                f"number must be a whole number of at least 1, got {number!r}"
+            )
+        # A loop that was only just set may not have been reported yet.
+        self._connection.sync()
+        if not self.is_looping:
+            raise RuntimeError(f"{self._describe()} has no loop on")
+        start, end = self._readings.loop_start, self._readings.loop_end
+        beat_length = self.beat_length
+        if start is None or end is None or beat_length is None:
+            raise RuntimeError(f"{self._describe()} has an unknown loop length")
+        beats = (end - start) / beat_length
+        # Positions arrive rounded to 0.01 s, so a 1-beat loop can read short.
+        if beats < 0.9:
+            raise RuntimeError(
+                f"{self._describe()} has a loop shorter than one beat"
+            )
+        self.wait_beats(round(beats) * number, timeout)
 
     @property
     def is_looping(self):
