@@ -358,6 +358,51 @@ class Loops(_Slots):
         """
         return self._is_at_loop_edge("loop_end", -_EDGE_WINDOW, _EDGE_SLACK)
 
+    def wait_until_start_of_loop(self, timeout=None):
+        """Pause the script until the deck is at the start of the loop.
+
+        Waits for is_at_start_of_loop to be True, so returns at once if the
+        deck is there already. If the loop is ahead, returns when the deck
+        first reaches it.
+
+        Args:
+            timeout: Seconds to wait. With None, waits for as long as it takes,
+                including while the deck is paused, or if the loop is turned off.
+
+        Raises:
+            RuntimeError: No loop is on.
+            TimeoutError: The timeout runs out, or Mixxx doesn't answer.
+        """
+        self._wait_for_loop_edge("start", timeout)
+
+    def wait_until_end_of_loop(self, timeout=None):
+        """Pause the script until the deck is at the end of the loop.
+
+        Waits for is_at_end_of_loop to be True, so returns at once if the deck
+        is there already. It returns up to 0.1 seconds of track time before the
+        loop jumps back, so calling exit_loop next may be too late to stop it.
+
+        Args:
+            timeout: Seconds to wait. With None, waits for as long as it takes,
+                including while the deck is paused, or if the loop is turned off.
+
+        Raises:
+            RuntimeError: No loop is on.
+            TimeoutError: The timeout runs out, or Mixxx doesn't answer.
+        """
+        self._wait_for_loop_edge("end", timeout)
+
+    def _wait_for_loop_edge(self, edge, timeout):
+        # A loop that was only just set may not have been reported yet.
+        self._connection.sync()
+        if not self.is_looping:
+            raise RuntimeError(f"{self._describe()} has no loop on")
+        self._connection.wait(
+            lambda: getattr(self, f"is_at_{edge}_of_loop"),
+            timeout,
+            f"{self._describe()} to reach the {edge} of the loop",
+        )
+
     def _is_at_loop_edge(self, edge, lowest, highest):
         looping, position = self.is_looping, self.position
         if not self.is_loaded or looping is None or position is None:

@@ -1791,6 +1791,32 @@ def test_loop_edges_without_a_loop(looping, start, end, expected):
     assert deck.is_at_end_of_loop is expected
 
 
+@pytest.mark.parametrize("edge, position", [("start", 10.0), ("end", 12.0)])
+def test_wait_until_loop_edge(edge, position):
+    deck = Deck(loop_recorder(10.0, 12.0), 1)
+    deck._connection.state.update(
+        {(Deck._readings.length, 1): 100.0, (Deck._readings.position, 1): position / 100}
+    )
+    getattr(deck, f"wait_until_{edge}_of_loop")(timeout=0)
+
+
+@pytest.mark.parametrize("edge", ["start", "end"])
+def test_wait_until_loop_edge_times_out(edge):
+    deck = Deck(loop_recorder(10.0, 12.0), 1)
+    deck._connection.state.update(
+        {(Deck._readings.length, 1): 100.0, (Deck._readings.position, 1): 0.11}
+    )
+    with pytest.raises(TimeoutError, match=f"the {edge} of the loop"):
+        getattr(deck, f"wait_until_{edge}_of_loop")(timeout=0)
+
+
+@pytest.mark.parametrize("edge", ["start", "end"])
+def test_wait_until_loop_edge_needs_a_loop(edge):
+    deck = Deck(loop_recorder(10.0, 12.0, looping=False), 1)
+    with pytest.raises(RuntimeError, match="no loop on"):
+        getattr(deck, f"wait_until_{edge}_of_loop")()
+
+
 @pytest.mark.parametrize("number", [0, -1, 1.5, True, None])
 def test_wait_for_loop_times_numbers(number):
     with pytest.raises(ValueError, match="number must be"):
