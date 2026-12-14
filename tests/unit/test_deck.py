@@ -1276,7 +1276,7 @@ def test_set_cue_needs_a_track(loaded):
 
 @pytest.mark.parametrize(
     "play, command",
-    [(None, "cue_goto"), (True, "cue_gotoandplay"), (False, "cue_gotoandstop")],
+    [(True, "cue_gotoandplay"), (False, "cue_gotoandstop")],
 )
 def test_jump_to_cue(play, command):
     connection = Recorder()

@@ -2,7 +2,6 @@ from ..._controls import Reading, Trigger
 
 COMMANDS = dict(
     cue_set=Trigger("cue_set", note=15),
-    cue_goto=Trigger("cue_goto", note=16),
     cue_gotoandplay=Trigger("cue_gotoandplay", note=17),
     cue_gotoandstop=Trigger("cue_gotoandstop", note=18),
 )
@@ -32,7 +31,7 @@ class Cue:
             raise RuntimeError(f"deck {self._deck} has no track to set a cue in")
         self._commands.cue_set.fire()
 
-    def jump_to_cue(self, play=None):
+    def jump_to_cue(self, play=False):
         """Jump to the main cue point.
 
         Does nothing if no main cue is set. With quantize on and the deck
@@ -40,12 +39,9 @@ class Cue:
         land exactly on the cue. Doesn't wait for Mixxx to confirm.
 
         Args:
-            play: None to keep the deck playing or paused as it is, True to
-                play from the cue, or False to stop at it.
+            play: True to play from the cue, or False to stop at it.
         """
-        if play is None:
-            self._commands.cue_goto.fire()
-        elif play:
+        if play:
             self._commands.cue_gotoandplay.fire()
         else:
             self._commands.cue_gotoandstop.fire()
