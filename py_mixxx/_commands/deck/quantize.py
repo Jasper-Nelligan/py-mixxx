@@ -18,7 +18,7 @@ class Quantize:
         With quantize on, Mixxx snaps cue and loop points to the beatgrid, so
         it needs a track with a beatgrid to have any effect. Jumps during
         playback also keep the deck's position within the beat, so they may
-        not land exactly on the target. start_loop and start_roll turn it on.
+        not land exactly on the target. create_loop and start_roll turn it on.
         Mixxx keeps the setting between sessions. Doesn't wait for Mixxx to
         confirm.
 

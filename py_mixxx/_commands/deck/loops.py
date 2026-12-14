@@ -64,7 +64,7 @@ def _check_beats(beats):
 class Loops(_Slots):
     """Deck methods for loops: beat loops, loop rolls and saved loops.
 
-    A beat loop is set at the deck's current position with start_loop. A loop
+    A beat loop is set at the deck's current position with create_loop. A loop
     roll is held with start_roll and let go with end_roll. A saved loop is
     jumped to with jump_to_loop, or turned on where it is with activate_loop.
     activate_loop with no number turns on the deck's current loop instead.
@@ -74,7 +74,7 @@ class Loops(_Slots):
     their length or position. Loop number N is Mixxx's hotcue slot N + 8.
     """
 
-    def start_loop(self, beats):
+    def create_loop(self, beats):
         """Set a loop of some beats from the nearest beat, and turn it on.
 
         Any loop that is on is turned off first, so a saved loop is never
@@ -206,7 +206,7 @@ class Loops(_Slots):
         With a number, turns on that saved loop, which takes the place of any
         loop that is on. Without one, turns on the deck's current loop: the
         last loop set on the deck, which Mixxx remembers with the track and
-        restores when it is loaded, but doesn't turn on. start_loop and
+        restores when it is loaded, but doesn't turn on. create_loop and
         start_roll replace the current loop. If the track has no current
         loop, Mixxx ignores the command.
 

@@ -179,11 +179,11 @@ def test_quantize(mx, deck):
     deck.quantize()
     wait_until(mx, lambda: deck.is_quantized, "quantize to turn on")
 
-    # start_loop turns it back on.
+    # create_loop turns it back on.
     deck.quantize(False)
     wait_until(mx, lambda: deck.is_quantized is False, "quantize to turn off")
-    assert deck.start_loop(4) is True
-    wait_until(mx, lambda: deck.is_quantized, "start_loop to turn quantize on")
+    assert deck.create_loop(4) is True
+    wait_until(mx, lambda: deck.is_quantized, "create_loop to turn quantize on")
 
 
 def test_key_lock(mx, deck):
@@ -424,7 +424,7 @@ def test_jump_to_hotcue_while_playing(mx, deck):
 def test_beat_loop(mx, deck):
     play(mx, 1)
     deck.wait_until(1, timeout=10)
-    assert deck.start_loop(1) is True
+    assert deck.create_loop(1) is True
     wait_until(mx, lambda: deck.is_looping, "the loop to turn on")
 
     # A 1-beat loop at 120 BPM lasts 0.5 s, so the deck stays within it.
@@ -434,7 +434,7 @@ def test_beat_loop(mx, deck):
     assert deck.position == pytest.approx(start, abs=0.6)
 
     # Starting another loop while one is on still leaves a loop on.
-    assert deck.start_loop(2) is True
+    assert deck.create_loop(2) is True
     time.sleep(SETTLE)
     assert deck.is_looping is True
 
@@ -454,7 +454,7 @@ def test_beat_loop_leaves_a_saved_loop_alone(mx, deck):
     # The saved loop is 4 beats, 4.0-6.0 s. A 1-beat loop that resized it would
     # keep the deck in 4.0-4.5 s; a new one keeps it near where it started.
     deck.wait_until(4.8, timeout=5)
-    assert deck.start_loop(1) is True
+    assert deck.create_loop(1) is True
     wait_until(
         mx, lambda: deck._readings.hotcue_9_status != 2, "the saved loop to turn off"
     )
