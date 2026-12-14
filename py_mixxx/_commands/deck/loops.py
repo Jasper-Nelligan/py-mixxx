@@ -23,6 +23,11 @@ for _slot in _LOOP_SLOTS:
 
 # Mixxx's beatloop_X_activate sizes, in beats: 1/32 up to 512.
 BEAT_LOOP_SIZES = tuple(2.0**n for n in range(-5, 10))
+# Track-time seconds inside a loop that count as being at one of its ends. Wider
+# than the gap between position reports, so none of the passes is missed.
+_EDGE_WINDOW = 0.1
+# Allows for positions arriving rounded, just outside the loop
+_EDGE_SLACK = 0.03
 _BEAT_LOOP_NAMES = {}
 _ROLL_NAMES = {}
 for _i, _size in enumerate(BEAT_LOOP_SIZES):
@@ -322,6 +327,47 @@ class Loops(_Slots):
     def is_looping(self):
         """Whether a loop is on: True or False. None if unknown."""
         return self._readings.is_looping
+
+    @property
+    def is_at_start_of_loop(self):
+        """Whether the deck is at the start of the loop that is on.
+
+        True while the position is within the first 0.1 seconds of the loop, in
+        track time. That lasts only a moment while playing, so check every few
+        hundredths of a second to catch it. In a loop shorter than 0.2 seconds,
+        is_at_end_of_loop can be True at the same time.
+
+        Returns:
+            True or False, and False if no loop is on. None if the deck is
+            empty, or the position or the loop is unknown.
+        """
+        return self._is_at_loop_edge("loop_start", -_EDGE_SLACK, _EDGE_WINDOW)
+
+    @property
+    def is_at_end_of_loop(self):
+        """Whether the deck is at the end of the loop that is on.
+
+        True while the position is within the last 0.1 seconds of the loop, in
+        track time. That lasts only a moment while playing, so check every few
+        hundredths of a second to catch it. In a loop shorter than 0.2 seconds,
+        is_at_start_of_loop can be True at the same time.
+
+        Returns:
+            True or False, and False if no loop is on. None if the deck is
+            empty, or the position or the loop is unknown.
+        """
+        return self._is_at_loop_edge("loop_end", -_EDGE_WINDOW, _EDGE_SLACK)
+
+    def _is_at_loop_edge(self, edge, lowest, highest):
+        looping, position = self.is_looping, self.position
+        if not self.is_loaded or looping is None or position is None:
+            return None
+        if not looping:
+            return False
+        target = getattr(self._readings, edge)
+        if target is None:
+            return None
+        return lowest <= position - target <= highest
 
     def loop_position(self, number):
         """Seconds from the start of the track to the start of a saved loop.

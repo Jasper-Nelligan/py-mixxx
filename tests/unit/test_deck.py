@@ -1757,6 +1757,40 @@ def test_wait_for_loop_times_needs_a_loop(connection, message):
         Deck(connection, 1).wait_for_loop_times(1)
 
 
+@pytest.mark.parametrize(
+    "position, at_start, at_end",
+    [
+        (9.9, False, False),
+        (9.98, True, False),
+        (10.05, True, False),
+        (11.0, False, False),
+        (11.95, False, True),
+        (12.02, False, True),
+        (12.1, False, False),
+    ],
+)
+def test_loop_edges(position, at_start, at_end):
+    deck = Deck(loop_recorder(10.0, 12.0), 1)
+    deck._connection.state.update(
+        {(Deck._readings.length, 1): 100.0, (Deck._readings.position, 1): position / 100}
+    )
+    assert deck.is_at_start_of_loop is at_start
+    assert deck.is_at_end_of_loop is at_end
+
+
+@pytest.mark.parametrize(
+    "looping, start, end, expected",
+    [(False, 10.0, 12.0, False), (None, 10.0, 12.0, None), (True, None, None, None)],
+)
+def test_loop_edges_without_a_loop(looping, start, end, expected):
+    deck = Deck(loop_recorder(start, end, looping=looping), 1)
+    deck._connection.state.update(
+        {(Deck._readings.length, 1): 100.0, (Deck._readings.position, 1): 0.1}
+    )
+    assert deck.is_at_start_of_loop is expected
+    assert deck.is_at_end_of_loop is expected
+
+
 @pytest.mark.parametrize("number", [0, -1, 1.5, True, None])
 def test_wait_for_loop_times_numbers(number):
     with pytest.raises(ValueError, match="number must be"):
