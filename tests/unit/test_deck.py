@@ -1491,12 +1491,12 @@ def test_activate_loop_needs_a_track():
 @pytest.mark.parametrize(
     "looping, expected", [(True, True), (False, False), (None, False)]
 )
-def test_exit_loop(looping, expected):
+def test_deactivate_loop(looping, expected):
     connection = Recorder()
     connection.state[Deck._readings.is_looping, 1] = looping
     deck = Deck(connection, 1)
     assert deck.is_looping is looping
-    assert deck.exit_loop() is expected
+    assert deck.deactivate_loop() is None
     assert fired(connection) == (["reloop_toggle"] if expected else [])
 
 

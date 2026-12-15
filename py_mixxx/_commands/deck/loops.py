@@ -88,8 +88,8 @@ class Loops(_Slots):
 
         Any loop that is on is turned off first, so a saved loop is never
         changed. The new loop turns on whether or not the deck is playing.
-        Its size and position can't be changed afterwards; call exit_loop to
-        stop it. Needs a track with a beatgrid, or Mixxx ignores it. Loops
+        Its size and position can't be changed afterwards; call
+        deactivate_loop to stop it. Needs a track with a beatgrid, or Mixxx ignores it. Loops
         shorter than one beat snap to the nearest fraction of a beat.
 
         There may be a delay before the loop is created, so it may not start
@@ -261,19 +261,14 @@ class Loops(_Slots):
             self._commands.reloop_toggle.fire()
         return True
 
-    def exit_loop(self):
+    def deactivate_loop(self):
         """Turn off the loop that is on, letting playback continue past it.
 
-        Doesn't wait for Mixxx to confirm.
-
-        Returns:
-            True if the command was sent. False if no loop is on, or it is
-            unknown.
+        Does nothing if no loop is on, or if that is unknown. Doesn't wait for
+        Mixxx to confirm.
         """
-        if not self.is_looping:
-            return False
-        self._commands.reloop_toggle.fire()
-        return True
+        if self.is_looping:
+            self._commands.reloop_toggle.fire()
 
     def wait_for_loop_times(self, number, timeout=None):
         """Block until the deck has played the loop's length this many times.
@@ -286,7 +281,8 @@ class Loops(_Slots):
         halfway through the loop, it returns halfway through a later pass, and
         called before the deck reaches the loop, it counts the beats on the way
         there. It returns a little after the last beat, so if called at the
-        loop's start, calling exit_loop next lets the loop play once more.
+        loop's start, calling deactivate_loop next lets the loop play once
+        more.
 
         The length is read once, so changing the loop while waiting doesn't
         change how long this waits.
@@ -358,6 +354,7 @@ class Loops(_Slots):
         """
         return self._is_at_loop_edge("loop_end", -_EDGE_WINDOW, _EDGE_SLACK)
 
+    # TODO should be wait_until_loop_start
     def wait_until_start_of_loop(self, timeout=None):
         """Pause the script until the deck is at the start of the loop.
 
@@ -380,7 +377,8 @@ class Loops(_Slots):
 
         Waits for is_at_end_of_loop to be True, so returns at once if the deck
         is there already. It returns up to 0.1 seconds of track time before the
-        loop jumps back, so calling exit_loop next may be too late to stop it.
+        loop jumps back, so calling deactivate_loop next may be too late to
+        stop it.
 
         Args:
             timeout: Seconds to wait. With None, waits for as long as it takes,

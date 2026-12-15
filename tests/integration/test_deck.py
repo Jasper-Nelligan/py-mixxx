@@ -438,7 +438,7 @@ def test_beat_loop(mx, deck):
     time.sleep(SETTLE)
     assert deck.is_looping is True
 
-    assert deck.exit_loop() is True
+    deck.deactivate_loop()
     wait_until(mx, lambda: not deck.is_looping, "the loop to turn off")
 
 
